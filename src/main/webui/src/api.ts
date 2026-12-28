@@ -6,7 +6,7 @@ export const STEPS = 5;
 
 export interface Slide {
   id: string; kind: Kind; title: string; text: string | null; image: string | null; options: string[];
-  multiple: boolean; hideResults: boolean; low: string | null; high: string | null; chart: 'BARS' | 'FAN';
+  multiple: boolean; hideResults: boolean; low: string | null; high: string | null; chart: 'BARS' | 'FAN' | 'DOTS';
   /** Only for elections: the candidates, in one list without a name or in several. */
   lists: { name: string; candidates: string[] }[]; votes: number; perCandidate: number; mixed: boolean;
 }
@@ -137,8 +137,8 @@ export const blankSlide = (kind: Kind): Slide => ({
   lists: kind === 'ELECTION' ? [{ name: '', candidates: [] }] : [], votes: kind === 'ELECTION' ? 3 : 1, perCandidate: 1, mixed: true,
 });
 
-/** The fan shows parts of a whole, so everyone has to have exactly one answer in it. */
-export const asFan = (s: Slide) => s.kind === 'CHOICE' && s.chart === 'FAN' && !s.multiple;
+/** Fan and dots show parts of a whole, so everyone has to have exactly one answer in them. */
+export const chartOf = (s: Slide) => (s.kind === 'CHOICE' && !s.multiple ? s.chart : 'BARS');
 
 /** Counted through all lists, the way ballots and results refer to them. */
 export const candidates = (s: Slide) => s.lists.flatMap((l) => l.candidates);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError, asFan, blankSlide, complete, KINDS, signInAgain, randomId, type Kind, type Slide } from '../api';
+import { api, ApiError, blankSlide, chartOf, complete, KINDS, signInAgain, randomId, type Kind, type Slide } from '../api';
 import { useLanguage } from '../i18n';
 import { Desk, Problem, useAttempt } from '../ui/Desk';
 import { OpenSession } from '../ui/Invite';
@@ -239,10 +239,12 @@ function Form({ slide, update }: { slide: Slide; update: (patch: Partial<Slide>)
         <fieldset className="field">
           <legend>{t.chart}</legend>
           <div className="charts">
-            <label><input type="radio" name="chart" checked={!asFan(slide)} onChange={() => update({ chart: 'BARS' })} />
+            <label><input type="radio" name="chart" checked={chartOf(slide) === 'BARS'} onChange={() => update({ chart: 'BARS' })} />
               <svg viewBox="0 0 32 18" aria-hidden="true"><path d="M1 3h26M1 9h13M1 15h19" strokeWidth="4" /></svg>{t.bars}</label>
-            <label><input type="radio" name="chart" checked={asFan(slide)} disabled={slide.multiple} onChange={() => update({ chart: 'FAN' })} />
+            <label><input type="radio" name="chart" checked={chartOf(slide) === 'FAN'} disabled={slide.multiple} onChange={() => update({ chart: 'FAN' })} />
               <svg viewBox="0 0 32 18" aria-hidden="true"><path d="M4.5 17A11.500 11.500 0 0 1 11.200 6.500M13.200 5.800A11.500 11.500 0 0 1 24.800 9.600M26 11.300A11.500 11.500 0 0 1 27.500 17" strokeWidth="6" /></svg>{t.fan}</label>
+            <label><input type="radio" name="chart" checked={chartOf(slide) === 'DOTS'} disabled={slide.multiple} onChange={() => update({ chart: 'DOTS' })} />
+              <svg viewBox="0 0 32 18" aria-hidden="true"><path d="M5 15.500h0M8.200 7.700h0M16 4.500h0M23.800 7.700h0M27 15.500h0M11 15.500h0M16 10.900h0M21 15.500h0" strokeWidth="4.4" strokeLinecap="round" /></svg>{t.dots}</label>
           </div>
           {slide.multiple && <p className="hint">{t.fanNeedsOne}</p>}
         </fieldset>

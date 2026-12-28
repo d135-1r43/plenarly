@@ -35,11 +35,12 @@ For an audience without phones, use *Bots* at the bottom of the presenter's scre
 questions. *Entfernen* removes them with everything they said. They exist in development and tests only, never in a production
 build, and not in sessions for invited people.
 
-Every result slide with sample answers, for design work: `/demo/poll`, `/demo/fan`, `/demo/words`, `/demo/rating`,
+Every result slide with sample answers, for design work: `/demo/poll`, `/demo/fan`, `/demo/dots`, `/demo/words`, `/demo/rating`,
 `/demo/open`, `/demo/election` and `/demo/election-lists`. They exist in development only.
 
 The `dev` account always has sample presentations, from `src/main/resources/db/dev/`. One is an election that is under way,
-with ballots already cast: vote at `/s/202700`, present it at `/present/-2`. Development data lives in `.dev-db/`;
+with ballots already cast: vote at `/s/202700`, present it at `/present/-2`. The other is a poll drawn as dots, at
+`/s/202701` and `/present/-3`. Development data lives in `.dev-db/`;
 delete that folder to start over. Keycloak's admin console is at <http://localhost:8190/auth/admin> (admin / admin).
 
 | Port | Used by |

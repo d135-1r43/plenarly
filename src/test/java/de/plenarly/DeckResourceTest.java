@@ -44,8 +44,8 @@ class DeckResourceTest {
     @Test
     void authorsChooseHowAPollIsDrawn() {
         // The helper leaves the chart out, as decks from before this setting do
-        int id = create("alice", deck("Mine", slide("a", "CHOICE", "Tea?", "Yes", "No"), slide("b", "CHOICE", "Cake?", "Yes", "No").put("chart", "FAN")));
-        as("alice").get("/api/decks/" + id).then().body("slides.chart", contains("BARS", "FAN"));
+        int id = create("alice", deck("Mine", slide("a", "CHOICE", "Tea?", "Yes", "No"), slide("b", "CHOICE", "Cake?", "Yes", "No").put("chart", "FAN"), slide("c", "CHOICE", "Pie?", "Yes", "No").put("chart", "DOTS")));
+        as("alice").get("/api/decks/" + id).then().body("slides.chart", contains("BARS", "FAN", "DOTS"));
         as("alice").body(deck("Mine", slide("a", "CHOICE", "Tea?", "Yes", "No").put("chart", "PIE")).encode()).put("/api/decks/" + id)
                 .then().statusCode(400);
     }

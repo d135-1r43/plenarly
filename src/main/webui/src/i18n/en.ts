@@ -21,7 +21,7 @@ export const en = {
   slide: {
     ballots: (n: number, of?: number | null): string => (of != null ? `${n}/${of} ballots` : n === 1 ? '1 ballot' : `${n} ballots`),
     turnout: (n: number, of: number) => `${n} of ${of} have answered`,
-    untitled: 'Untitled slide', option: (n: number) => `Option ${n}`, votes: (n: number, of?: number | null): string => (of != null ? `${n}/${of} votes` : n === 1 ? '1 vote' : `${n} votes`),
+    untitled: 'Untitled slide', perDot: (n: number) => `One dot stands for ${n} votes`, option: (n: number) => `Option ${n}`, votes: (n: number, of?: number | null): string => (of != null ? `${n}/${of} votes` : n === 1 ? '1 vote' : `${n} votes`),
     answers: (n: number, of?: number | null): string => (of != null ? `${n}/${of} answers` : n === 1 ? '1 answer' : `${n} answers`), hidden: 'Results are hidden for now', noWords: 'Words appear here as they come in',
     noTexts: 'Answers appear here as they come in', deviation: (x: string) => `Standard deviation ± ${x}`, average: (x: string) => `${x} on average`, step: (step: number, n: string) => `${step}: ${n}`,
     remove: (text: string) => `Hide “${text}”`,
@@ -100,7 +100,7 @@ export const en = {
     image: 'Image', addImage: 'Choose image', removeImage: 'Remove image', uploading: 'Uploading…', tooBig: 'The image is larger than 5 MB. Choose a smaller one.',
     wrongType: 'This file can’t be used. Choose a PNG, JPEG, WebP or GIF.', uploadFailed: 'The image could not be uploaded.',
     options: 'Options', statements: 'Statements', addOption: 'Add option', addStatement: 'Add statement', removeOption: (n: number) => `Remove ${n}`,
-    chart: 'Show result as', bars: 'Bars', fan: 'Fan', fanNeedsOne: 'The fan shows parts of a whole. It is available when everyone picks one option.',
+    chart: 'Show result as', bars: 'Bars', fan: 'Fan', dots: 'Dots', fanNeedsOne: 'Fan and dots show parts of a whole. They are available when everyone picks one option.',
     multiple: 'People can pick several options', hideResults: 'Hide results until I reveal them', low: 'Label for 1', high: 'Label for 5',
     up: 'Move up', down: 'Move down', duplicate: 'Duplicate', remove: 'Delete', removed: 'Slide deleted.', undo: 'Undo',
     empty: 'This presentation has no slides yet.', saved: 'Saved', saving: 'Saving…', unsaved: 'Not saved.',

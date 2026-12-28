@@ -1,10 +1,11 @@
-import { asFan, imageUrl, type Results, type Slide } from '../api';
+import { chartOf, imageUrl, type Results, type Slide } from '../api';
 import { useLanguage } from '../i18n';
 import { Cloud } from './Cloud';
 import { Curves } from './Curves';
 import { Cast, Tally } from './Election';
 import { Hall } from './Hall';
 import { useRolling } from './motion';
+import { Seats, votesPerDot } from './Seats';
 
 interface Props {
   slide: Slide;
@@ -29,15 +30,15 @@ export function SlideView({ slide, results, answered, of, onHide }: Props) {
       <div className="slide-text">
         <h2 className={slide.title ? '' : 'faint'}>{slide.title || t.untitled}</h2>
         {slide.text && <p className="slide-body">{slide.text}</p>}
-        {slide.kind === 'ELECTION' ? <Tally slide={slide} results={results} /> : asks && (results ? <Chart slide={slide} results={results} onHide={onHide} /> : <p className="concealed">{t.hidden}</p>)}
-        {asks && !(results && asFan(slide) && of == null) && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people, of) : slide.kind === 'ELECTION' ? t.ballots(people, of) : t.answers(people, of)}{slide.kind === 'ELECTION' && <Cast results={results} />}</p>}
+        {slide.kind === 'ELECTION' ? <Tally slide={slide} results={results} /> : asks && (results ? <Chart slide={slide} results={results} of={of} onHide={onHide} /> : <p className="concealed">{t.hidden}</p>)}
+        {asks && !(results && chartOf(slide) !== 'BARS' && of == null) && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people, of) : slide.kind === 'ELECTION' ? t.ballots(people, of) : t.answers(people, of)}{slide.kind === 'ELECTION' && <Cast results={results} />}</p>}
       </div>
       {slide.image && <img src={imageUrl(slide.image)} alt="" />}
     </article>
   );
 }
 
-function Chart({ slide, results, onHide }: Required<Pick<Props, 'slide'>> & { results: Results; onHide?: Props['onHide'] }) {
+function Chart({ slide, results, of, onHide }: Pick<Props, 'slide' | 'of' | 'onHide'> & { results: Results }) {
   const { t: { slide: t }, n } = useLanguage();
   switch (slide.kind) {
     case 'CHOICE': {
@@ -45,12 +46,20 @@ function Chart({ slide, results, onHide }: Required<Pick<Props, 'slide'>> & { re
       const most = Math.max(...counts);
       const digits = n(most).length;
       const share = (count: number) => (results.people ? (count / results.people) * 100 : 0);
-      if (asFan(slide)) {
+      const chart = chartOf(slide);
+      if (chart !== 'BARS') {
+        const groups = counts.map((count, i) => ({ name: `vote${i}`, count }));
+        const label = slide.options.map((o, i) => `${o || t.option(i + 1)}: ${t.votes(counts[i])}`).join(', ');
+        const sum = <><strong><Rolling to={results.people} /></strong><span>{t.votes(results.people).replace(/^\S+ /, '')}</span></>;
+        const room = Math.max(of ?? 0, results.people);
         return (
-          <div className="fanned">
-            <Hall total={results.people} groups={counts.map((count, i) => ({ name: `vote${i}`, count }))} label={slide.options.map((o, i) => `${o || t.option(i + 1)}: ${t.votes(counts[i])}`).join(', ')}>
-              <strong><Rolling to={results.people} /></strong><span>{t.votes(results.people).replace(/^\S+ /, '')}</span>
-            </Hall>
+          <div className={`fanned ${chart === 'DOTS' ? 'dotted' : ''}`}>
+            {chart === 'FAN' ? <Hall total={results.people} groups={groups} label={label}>{sum}</Hall> : (
+              <div>
+                <Seats total={room} groups={groups} label={label}>{sum}</Seats>
+                {votesPerDot(room) > 1 && <p className="scale-note">{t.perDot(votesPerDot(room))}</p>}
+              </div>
+            )}
             <ul className="legend">
               {slide.options.map((option, i) => (
                 <li key={i} className={most > 0 && counts[i] === most ? 'leading' : ''}>

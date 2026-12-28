@@ -41,7 +41,7 @@ public record Slide(
 
     /** How the result of a poll is drawn. */
     public enum Chart {
-        BARS, FAN
+        BARS, FAN, DOTS
     }
 
     /** A list of candidates in an election. */

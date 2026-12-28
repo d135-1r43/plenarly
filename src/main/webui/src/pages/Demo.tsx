@@ -24,6 +24,15 @@ const DEMOS: Record<string, { slide: Slide; results: Results }> = {
     slide: { ...slide('CHOICE', 'Welches Thema gehen wir im ersten Quartal zuerst an?', ['Neue Schichtplanung', 'Umbau von Gebäude C', 'Weiterbildungsbudget', 'Mobiles Arbeiten', 'Kantine und Pausenräume', 'Bessere Übergaben zwischen Früh- und Spätschicht', 'Parkplätze und Fahrradstellplätze', 'Etwas anderes']), chart: 'FAN' },
     results: { ...EMPTY, people: 143, counts: [28, 9, 28, 21, 14, 24, 17, 2] },
   },
+  dots: {
+    slide: { ...slide('CHOICE', 'Welches Thema gehen wir im ersten Quartal zuerst an?', ['Neue Schichtplanung', 'Umbau von Gebäude C', 'Weiterbildungsbudget', 'Mobiles Arbeiten']), chart: 'DOTS' },
+    results: { ...EMPTY, people: 87, counts: [34, 12, 23, 18] },
+  },
+  'dots-few': { slide: { ...slide('CHOICE', 'Soll der Beitrag steigen?', ['Ja', 'Nein', 'Enthaltung']), chart: 'DOTS' }, results: { ...EMPTY, people: 8, counts: [5, 2, 1] } },
+  'dots-many': {
+    slide: { ...slide('CHOICE', 'Welches Thema gehen wir im ersten Quartal zuerst an?', ['Neue Schichtplanung', 'Umbau von Gebäude C', 'Weiterbildungsbudget', 'Mobiles Arbeiten']), chart: 'DOTS' },
+    results: { ...EMPTY, people: 812, counts: [301, 122, 233, 156] },
+  },
   election: {
     slide: { ...slide('ELECTION', 'Wer soll in den Vorstand?'), votes: 5, perCandidate: 1, lists: [{ name: '', candidates: ['Anna Berger', 'Ben Huber', 'Cem Yilmaz', 'Dora Lang', 'Emil Kraus', 'Frida Klein', 'Georg Maier'] }] },
     results: { ...EMPTY, people: 63, counts: [54, 31, 47, 22, 38, 49, 12], abstained: 2 },

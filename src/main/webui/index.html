@@ -9,6 +9,8 @@
     <title>Plenarly</title>
   </head>
   <body>
+    <!-- The grain of the large backgrounds: moves every pixel of the gradient to a random place nearby -->
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute"><filter id="scatter" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="4" seed="7" /><feDisplacementMap in="SourceGraphic" scale="700" xChannelSelector="R" yChannelSelector="G" /><feBlend in2="SourceGraphic" /></filter></svg>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
