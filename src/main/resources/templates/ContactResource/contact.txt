@@ -1,0 +1,4 @@
+Von: {email}
+
+{#each lines}{it}
+{/each}

@@ -1,0 +1,5 @@
+# Catches the mails that CI's stack sends: http://localhost:8025
+services:
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports: ["127.0.0.1:8025:8025"]

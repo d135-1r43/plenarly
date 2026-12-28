@@ -85,6 +85,7 @@ That starts Caddy (automatic HTTPS), the app, Keycloak and Postgres. Only Caddy 
   `PLENARLY_VERSION=local`, `PUBLIC_URL=http://localhost:8088` and `HTTP_PORT=8088`.
 - **Mail:** without it, anyone can register with an address that isn't theirs, and nobody can reset a password. For a
   public site set `MAIL_ENABLED=true` and the `SMTP_*` values before the first start.
+  The mails' look is in `keycloak/themes/plenarly/email` and, for the contact form, `src/main/resources/templates`.
 - **Legal notice and privacy policy:** `/impressum` and `/datenschutz` show the `LEGAL_*` values from `.env`. The privacy policy
   describes what this code does; adapt `pages/Legal.tsx` if you change that or add analytics or other services.
 - **Admin console:** only reachable from the server itself. Open a tunnel with

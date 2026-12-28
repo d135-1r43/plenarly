@@ -5,11 +5,13 @@ import json
 import re
 import secrets
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 BASE = "http://localhost:8088"
+MAILS = "http://localhost:8025/api/v1/"
 DECK = {"title": "Smoke", "slides": [{"id": "a", "kind": "CHOICE", "title": "1+1?", "text": None, "image": None, "options": ["2", "3"],
                                       "multiple": False, "hideResults": False, "low": None, "high": None}]}
 
@@ -38,14 +40,38 @@ class Visitor:
         status, text, _ = self.open("/api" + path, method, json.dumps(body).encode() if body else None, headers)
         return status, json.loads(text) if status < 300 and text else None
 
+    def submit(self, page, fields):
+        """Fills in the form on a page that open() returned."""
+        _, text, url = page
+        action = html.unescape(re.search(r'<form[^>]*action="([^"]+)"', text).group(1))
+        return self.open(urllib.parse.urljoin(url, action), "POST", urllib.parse.urlencode(fields).encode())
+
     def register(self):
         name, password = "u" + secrets.token_hex(4), secrets.token_hex(10)
-        _, page, url = self.open("/api/auth/login?prompt=create")
-        action = html.unescape(re.search(r'<form[^>]*action="([^"]+)"', page).group(1))
-        form = {"username": name, "email": name + "@example.test", "password": password, "password-confirm": password}
-        _, _, landed = self.open(urllib.parse.urljoin(url, action), "POST", urllib.parse.urlencode(form).encode())
+        email = name + "@example.test"
+        self.submit(self.open("/api/auth/login?prompt=create"), {"username": name, "email": email})
+        # With mails on, Keycloak only asks for a password once the address is confirmed
+        confirmed = self.open(mail_to(email, "Confirm your email address"))
+        _, _, landed = self.submit(confirmed, {"password-new": password, "password-confirm": password})
         check("registering leads to the presentations", landed, BASE + "/decks")
-        check("the session belongs to the new user", self.api("GET", "/me"), (200, {"username": name, "email": name + "@example.test"}))
+        check("the session belongs to the new user", self.api("GET", "/me"), (200, {"username": name, "email": email}))
+
+
+def mail_to(address, subject):
+    """Checks the newest mail to somebody and returns the link behind its button."""
+    for _ in range(20):
+        with urllib.request.urlopen(MAILS + "search?" + urllib.parse.urlencode({"query": f'to:"{address}"'})) as response:
+            found = json.load(response)["messages"]
+        if found:
+            break
+        time.sleep(.5)
+    check("a mail arrives", [mail["Subject"] for mail in found[:1]], [subject])
+    with urllib.request.urlopen(MAILS + "message/" + found[0]["ID"]) as response:
+        mail = json.load(response)
+    check("it has our look", BASE + "/mail/header.jpg" in mail["HTML"], True)
+    link = html.unescape(re.search(r'<a href="([^"]+/login-actions/[^"]+)"', mail["HTML"]).group(1))
+    check("its plain text has the same link", link in mail["Text"], True)
+    return link
 
 
 def check(what, got, wanted):

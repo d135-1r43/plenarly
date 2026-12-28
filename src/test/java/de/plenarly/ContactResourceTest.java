@@ -35,10 +35,12 @@ class ContactResourceTest {
     @Test
     void theOperatorGetsTheMessageAndCanReply() {
         given().get("/api/legal").then().body("contactForm", is(true));
-        assertEquals(204, send("192.0.2.1", "visitor@example.org", "Hello,\nis there an invoice?", ""));
+        assertEquals(204, send("192.0.2.1", "visitor@example.org", "Hello,\nis there an <b>invoice</b>?", ""));
         var mails = mailbox.getMailsSentTo("mail@example.com");
         assertEquals(1, mails.size());
-        assertTrue(mails.getFirst().getText().contains("Hello,\nis there an invoice?"));
+        assertTrue(mails.getFirst().getText().contains("Hello,\nis there an <b>invoice</b>?"));
+        assertTrue(mails.getFirst().getHtml().contains("Hello,<br>is there an &lt;b&gt;invoice&lt;/b&gt;?"), mails.getFirst().getHtml());
+        assertTrue(mails.getFirst().getHtml().contains("/mail/header.jpg"));
         assertEquals("visitor@example.org", mails.getFirst().getReplyTo());
     }
 

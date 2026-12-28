@@ -32,6 +32,8 @@ services:
       KC_HTTP_RELATIVE_PATH: /auth
       KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
       KC_HEALTH_ENABLED: "true"
+      # The mails' look. A setting of the realm would only reach a Keycloak that starts for the first time
+      KC_SPI_THEME__DEFAULT: plenarly
       PUBLIC_URL: http://localhost:8090
       OIDC_CLIENT_SECRET: only-for-local-development-0123456789
       MAIL_ENABLED: "false"

@@ -83,6 +83,8 @@ services:
       KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
       KC_PROXY_HEADERS: xforwarded
       KC_HEALTH_ENABLED: "true"
+      # The mails' look. A setting of the realm would only reach a Keycloak that starts for the first time
+      KC_SPI_THEME__DEFAULT: plenarly
       # Filled into keycloak/realm-plenarly.json when the realm is first created
       PUBLIC_URL: ${PUBLIC_URL}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
