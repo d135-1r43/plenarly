@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -30,6 +31,7 @@ import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -87,11 +89,23 @@ public class SessionResource {
     }
 
     public record Summary(Long id, String title, String code, boolean running, Instant startedAt, Instant endedAt, long people,
-            Integer invited) {
+            Integer invited, Long deckId) {
     }
 
     /** {@code joinBase} is the address participants can reach this server at. */
-    public record Desk(Long id, String title, String code, String presenterKey, boolean running, String joinBase) {
+    public record Desk(Long id, String title, String code, String presenterKey, boolean running, String joinBase, Long deckId) {
+    }
+
+    /** Whether the presentation differs from what the session has, and the slides that can't simply be changed any more. */
+    public record Changes(boolean pending, List<SessionStore.Past> past) {
+    }
+
+    /** Without {@code refused} the changes are in. */
+    public record Edited(List<SessionStore.Past> refused) {
+    }
+
+    /** {@code discard} has the slides from the past that may change, which costs their answers. */
+    public record Edit(@NotNull @Size(max = 100) Set<@NotNull String> discard) {
     }
 
     public record SlideResults(Slide slide, Results results) {
@@ -111,10 +125,8 @@ public class SessionResource {
             requireInvitations();
         }
         Deck deck = Deck.owned(request.deckId(), user.id());
-        if (!deck.ready()) {
-            throw new ClientErrorException("This presentation still has incomplete slides", Status.CONFLICT);
-        }
-        LiveSession s = store.open(user.id(), deck.displayTitle(Wording.of(headers)), deck.slides.stream().map(Slide::tidy).toList(),
+        requireReady(deck);
+        LiveSession s = store.open(user.id(), deck.id, deck.displayTitle(Wording.of(headers)), slides(deck),
                 request.emails());
         if (request.emails() != null) {
             invitations.send(s.id, letter(headers, uri));
@@ -131,7 +143,8 @@ public class SessionResource {
         Map<Long, Long> people = new HashMap<>();
         rows.forEach(r -> people.put(((Number) r[0]).longValue(), ((Number) r[1]).longValue()));
         return LiveSession.<LiveSession> list("owner = ?1 order by startedAt desc", user.id()).stream()
-                .map(s -> new Summary(s.id, s.title, s.code, s.endedAt == null, s.startedAt, s.endedAt, people.getOrDefault(s.id, 0L), s.invited))
+                .map(s -> new Summary(s.id, s.title, s.code, s.endedAt == null, s.startedAt, s.endedAt, people.getOrDefault(s.id, 0L), s.invited,
+                        s.deckId))
                 .toList();
     }
 
@@ -139,7 +152,53 @@ public class SessionResource {
     @Path("/{id}")
     public Desk get(Long id, @Context UriInfo uri) {
         LiveSession s = LiveSession.owned(id, user.id());
-        return new Desk(s.id, s.title, s.code, s.presenterKey, s.endedAt == null, joinBase(uri));
+        return new Desk(s.id, s.title, s.code, s.presenterKey, s.endedAt == null, joinBase(uri), s.deckId);
+    }
+
+    @GET
+    @Path("/{id}/changes")
+    public Changes changes(Long id, @Context HttpHeaders headers) {
+        LiveSession s = requireRunning(id);
+        Deck deck = source(s);
+        List<Slide> slides = slides(deck);
+        boolean pending = !s.slides.equals(slides) || !s.title.equals(deck.displayTitle(Wording.of(headers)));
+        return new Changes(pending, store.past(id));
+    }
+
+    /** Brings the presentation as it is now into the running session, unless slides from the past would change without consent. */
+    @POST
+    @Path("/{id}/changes")
+    public Edited edit(Long id, @Valid @NotNull Edit request, @Context HttpHeaders headers) {
+        Deck deck = source(requireRunning(id));
+        requireReady(deck);
+        List<SessionStore.Past> refused = store.edit(id, deck.displayTitle(Wording.of(headers)), slides(deck), request.discard());
+        rooms.edited(id);
+        return new Edited(refused);
+    }
+
+    private LiveSession requireRunning(Long id) {
+        LiveSession s = LiveSession.owned(id, user.id());
+        if (s.endedAt != null) {
+            throw new ClientErrorException("This session is over", Status.CONFLICT);
+        }
+        return s;
+    }
+
+    private Deck source(LiveSession s) {
+        if (s.deckId == null) {
+            throw new NotFoundException();
+        }
+        return Deck.owned(s.deckId, user.id());
+    }
+
+    private static void requireReady(Deck deck) {
+        if (!deck.ready()) {
+            throw new ClientErrorException("This presentation still has incomplete slides", Status.CONFLICT);
+        }
+    }
+
+    private static List<Slide> slides(Deck deck) {
+        return deck.slides.stream().map(Slide::tidy).toList();
     }
 
     @GET

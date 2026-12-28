@@ -27,6 +27,10 @@ the password `plenarly-dev`, or register (any address works, Keycloak sends no m
 <http://localhost:8025>. Phones must be on the same network; the join
 page shows this computer's LAN address. Present from `localhost`: the login only accepts that address in development.
 
+**Changing a running presentation:** *Bearbeiten* on the presenter's screen opens the editor. The audience sees changes after *Live
+übernehmen*, not while somebody types. Slides nobody has seen or answered can be changed freely. The others are locked; changing or
+deleting one takes an explicit confirmation, deletes its answers, and people answer again.
+
 For an audience without phones, use *Bots* at the bottom of the presenter's screen: they join, answer every slide and ask
 questions. *Entfernen* removes them with everything they said. They exist in development and tests only, never in a production
 build, and not in sessions for invited people.

@@ -99,6 +99,7 @@ function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: Presen
           : <button type="button" className="btn quiet icon" disabled={index >= total - 1} aria-label={t.next} title={t.next} onClick={() => turn(1)}><Arrow /></button>}
         {slide?.hideResults && slide.kind !== 'CONTENT' && <button type="button" className={`btn ${view.revealed ? 'quiet' : 'call'}`} onClick={reveal}>{slide.kind === 'ELECTION' ? (view.revealed ? t.reopenElection : t.closeElection) : view.revealed ? t.conceal : t.reveal}</button>}
         <span className="gap" />
+        {desk.deckId !== null && <a className="btn quiet" href={`/decks/${desk.deckId}?live=${desk.id}`} target="plenarly-editor" title={t.editText}>{t.edit}</a>}
         {import.meta.env.DEV && view.invited === null && <Bots send={send} />}
         <span className="position">{view.invited === null ? t.seated(view.people) : t.present(view.people, view.invited)}</span>
         <button type="button" className="btn quiet" aria-expanded={asking} onClick={() => setAsking(!asking)}>{t.questions}{open > 0 && <b className="badge" key={open}>{n(open)}</b>}</button>

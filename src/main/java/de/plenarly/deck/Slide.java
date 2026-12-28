@@ -114,6 +114,11 @@ public record Slide(
                 filled(lists), votes, Math.min(perCandidate, votes), mixed);
     }
 
+    /** Different whenever anything on the slide is. An answer has to come with the number of the slide it was given to. */
+    public int fingerprint() {
+        return toString().hashCode();
+    }
+
     private static String strip(String s) {
         return s == null || s.isBlank() ? null : s.strip();
     }

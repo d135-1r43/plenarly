@@ -12,12 +12,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import de.plenarly.deck.Images;
 import de.plenarly.deck.Slide;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 
 /** Reads and changes sessions in the database. {@link Rooms} tells the connected screens and phones afterwards. */
@@ -52,6 +54,10 @@ public class SessionStore {
         }
     }
 
+    /** A slide that was on the screen or has answers, and how many people gave one. */
+    public record Past(String slide, String title, long people) {
+    }
+
     record Asked(Question question, Set<String> voters) {
     }
 
@@ -61,9 +67,10 @@ public class SessionStore {
 
     /** {@code emails}: the only people who can take part, or null for everybody who knows the code. */
     @Transactional
-    public LiveSession open(String owner, String title, List<Slide> slides, List<String> emails) {
+    public LiveSession open(String owner, Long deck, String title, List<Slide> slides, List<String> emails) {
         LiveSession s = new LiveSession();
         s.owner = owner;
+        s.deckId = deck;
         s.title = title;
         s.slides = slides;
         s.slideIndex = LiveSession.LOBBY;
@@ -120,21 +127,64 @@ public class SessionStore {
 
     @Transactional
     void go(Long id, int index) {
-        LiveSession s = live(id);
+        LiveSession s = locked(id);
         s.slideIndex = Math.clamp(index, LiveSession.LOBBY, s.slides.size() - 1);
+        s.show();
     }
 
     @Transactional
     void reveal(Long id, boolean on) {
-        LiveSession s = live(id);
+        LiveSession s = locked(id);
         if (s.slide() != null) {
             s.reveal(s.slide(), on);
         }
     }
 
     @Transactional
+    List<Past> past(Long id) {
+        return past(live(id));
+    }
+
+    /**
+     * Replaces the slides while people are looking at them. The screen stays on the same slide, wherever it is now. Slides from the
+     * past only change if they are in {@code discard}, and then their answers go. Otherwise nothing happens, and those that stand in
+     * the way are returned.
+     */
+    @Transactional
+    List<Past> edit(Long id, String title, List<Slide> slides, Set<String> discard) {
+        LiveSession s = locked(id);
+        List<Slide> changed = s.slides.stream().filter(old -> !slides.contains(old)).toList();
+        Set<String> ids = changed.stream().map(Slide::id).collect(Collectors.toSet());
+        List<Past> refused = past(s).stream().filter(p -> ids.contains(p.slide()) && !discard.contains(p.slide())).toList();
+        if (!refused.isEmpty()) {
+            return refused;
+        }
+        for (Slide old : changed) {
+            Answer.delete("sessionId = ?1 and slideId = ?2", id, old.id());
+            s.forget(old);
+        }
+        Slide current = s.slide();
+        int now = current == null ? -1 : slides.stream().map(Slide::id).toList().indexOf(current.id());
+        s.slideIndex = now >= 0 ? now : Math.min(s.slideIndex, slides.size() - 1);
+        s.title = title;
+        s.slides = slides;
+        s.show();
+        s.persistAndFlush();
+        images.deleteUnused(s.owner);
+        return List.of();
+    }
+
+    private static List<Past> past(LiveSession s) {
+        Map<String, Set<String>> people = Answer.<Answer> list("sessionId", s.id).stream()
+                .collect(Collectors.groupingBy(a -> a.slideId, Collectors.mapping(a -> a.participant, Collectors.toSet())));
+        Set<String> shown = LiveSession.ids(s.shown);
+        return s.slides.stream().filter(slide -> slide == s.slide() || shown.contains(slide.id()) || people.containsKey(slide.id()))
+                .map(slide -> new Past(slide.id(), slide.title(), people.getOrDefault(slide.id(), Set.of()).size())).toList();
+    }
+
+    @Transactional
     void openQuestions(Long id, boolean on) {
-        live(id).qaOpen = on;
+        locked(id).qaOpen = on;
     }
 
     @Transactional
@@ -160,7 +210,7 @@ public class SessionStore {
 
     @Transactional
     public void end(Long id) {
-        LiveSession s = LiveSession.findById(id);
+        LiveSession s = LiveSession.findById(id, LockModeType.PESSIMISTIC_WRITE);
         if (s != null && s.endedAt == null) {
             s.endedAt = Instant.now();
             invitations.forget(id);
@@ -189,10 +239,15 @@ public class SessionStore {
 
     @Transactional
     void answer(Long id, String participant, ClientMessage m) {
-        LiveSession s = live(id);
+        // The slides can't be edited between checking this answer and storing it
+        LiveSession s = running(LiveSession.findById(id, LockModeType.PESSIMISTIC_READ));
         Slide slide = s.slide();
         if (slide == null || !slide.id().equals(m.slide())) {
             throw new Refused("moved-on");
+        }
+        // Otherwise a vote could end up with whoever now stands in that place of the list. Only pages from before an update lack it.
+        if (m.asked() != null && m.asked() != slide.fingerprint()) {
+            throw new Refused("changed");
         }
         // One at a time per person: two devices with the same link could otherwise each leave an answer
         em.createNativeQuery("select cast(pg_advisory_xact_lock(hashtextextended(:who, 0)) as text)")
@@ -269,7 +324,15 @@ public class SessionStore {
     }
 
     private static LiveSession live(Long id) {
-        LiveSession s = LiveSession.findById(id);
+        return running(LiveSession.<LiveSession> findById(id));
+    }
+
+    /** For changing the session: Hibernate writes the whole row, which must not bring back slides from before an edit. */
+    private static LiveSession locked(Long id) {
+        return running(LiveSession.<LiveSession> findById(id, LockModeType.PESSIMISTIC_WRITE));
+    }
+
+    private static LiveSession running(LiveSession s) {
         if (s == null || s.endedAt != null) {
             throw new Refused("over");
         }

@@ -64,7 +64,7 @@ class Bots {
     private final Random random = new Random();
     private ScheduledExecutorService timer;
 
-    /** {@code answered} has the slides it answered or is about to. */
+    /** {@code answered} has the questions it answered or is about to. */
     private record Bot(String id, Set<String> answered) {
     }
 
@@ -113,8 +113,10 @@ class Bots {
         if (slide == null || slide.kind() == Slide.Kind.CONTENT || now.session().closed(slide)) {
             return;
         }
+        // An edited question is a new one
+        String question = slide.id() + ' ' + slide.fingerprint();
         for (Bot bot : bots) {
-            if (bot.answered.add(slide.id())) {
+            if (bot.answered.add(question)) {
                 later(session, () -> {
                     try {
                         if (bots.contains(bot) && audiences.get(session) == bots) {
@@ -122,7 +124,7 @@ class Bots {
                         }
                     } catch (Refused e) {
                         // Too late. It tries again when the slide comes back.
-                        bot.answered.remove(slide.id());
+                        bot.answered.remove(question);
                     }
                 });
             }
@@ -171,7 +173,7 @@ class Bots {
             case ELECTION -> ballot = ballot(slide);
             case CONTENT -> throw new IllegalArgumentException("Nothing to answer");
         }
-        return new ClientMessage("answer", null, null, null, slide.id(), null, null, null, picks, ratings, ballot, text, null, null);
+        return new ClientMessage("answer", null, null, null, slide.id(), null, null, null, picks, ratings, ballot, text, null, null, slide.fingerprint());
     }
 
     /** A few abstain, and some don't use all their votes. */

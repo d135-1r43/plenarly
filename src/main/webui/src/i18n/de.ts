@@ -106,8 +106,15 @@ export const de: Texts = {
     conflict: 'Diese Präsentation wurde in einem anderen Fenster geändert. Beim Neuladen erhalten Sie jene Fassung; Ihre letzten Änderungen hier gehen verloren.', reload: 'Neu laden',
     unfinished: (n) => (n === 1 ? '1 Folie ist unfertig' : `${n} Folien sind unfertig`), missing: 'Unfertig', gone: 'Diese Präsentation gibt es nicht, oder sie gehört zu einem anderen Konto.', back: 'Zu Ihren Präsentationen',
   },
+  live: {
+    running: 'Läuft gerade', runningAs: (code) => `Läuft gerade mit Code ${code}`, pending: 'Ihre Änderungen sieht noch niemand.', current: 'Alle sehen diesen Stand.', unfinished: 'Erst unfertige Folien ausfüllen.',
+    bringIn: 'Live übernehmen', stage: 'Zur Leinwand', failed: 'Die Änderungen wurden nicht übernommen.',
+    sure: 'Stimmen löschen und ändern?', confirm: 'Stimmen löschen und ändern', release: 'Trotzdem ändern…',
+    locked: (n) => (n === 0 ? 'Diese Folie wurde schon gezeigt und ist gesperrt.' : `Diese Folie ist gesperrt: ${people(n)} ${n === 1 ? 'hat' : 'haben'} schon geantwortet.`),
+    past: (title, n) => (n === 0 ? `„${title}“ wurde schon gezeigt, bisher ohne Antworten.` : `Zu „${title}“ ${n === 1 ? 'hat' : 'haben'} schon ${people(n)} geantwortet. Sobald Sie die geänderte Folie live übernehmen, werden diese Antworten endgültig gelöscht. Dann können alle neu antworten.`),
+  },
   present: {
-    closeElection: 'Wahl schließen und Ergebnis zeigen', reopenElection: 'Ergebnis verdecken und Wahl öffnen',
+    edit: 'Bearbeiten', editText: 'Folien in einem neuen Tab ändern', closeElection: 'Wahl schließen und Ergebnis zeigen', reopenElection: 'Ergebnis verdecken und Wahl öffnen',
     invitedOnly: 'Nur für Eingeladene', personalLink: 'Öffnen Sie den Link aus Ihrer E‑Mail.', present: (n, of) => `${n} von ${of} sind da`, sending: (n, of) => `E-Mails werden verschickt: ${n} von ${of}`, sentAll: (n) => (n === 1 ? '1 E-Mail verschickt' : `${n} E-Mails verschickt`), undelivered: (n) => (n === 1 ? '1 E-Mail ging nicht raus' : `${n} E-Mails gingen nicht raus`), inviteMore: 'Weitere einladen', checkMails: 'E-Mails prüfen',
     joinAt: 'Teilnehmen unter', code: 'Code', qr: 'QR-Code zum Teilnehmen', seated: (n) => (n === 0 ? 'Noch ist niemand da' : `${people(n)} im Saal`),
     start: 'Starten', previous: 'Vorherige Folie', next: 'Nächste Folie', lobby: 'Beitrittsseite', reveal: 'Ergebnisse zeigen', conceal: 'Ergebnisse verdecken', questions: 'Fragen', fullscreen: 'Vollbild',
@@ -126,7 +133,9 @@ export const de: Texts = {
     ask: 'Ihre Frage', askHint: 'Alle können sie lesen, ohne Namen.', submitQuestion: 'Frage senden', noQuestions: 'Bisher hat niemand etwas gefragt.', closed: 'Neue Fragen sind gerade nicht möglich.',
     support: 'Unterstützen', supported: 'Unterstützt', yours: 'Von Ihnen', done: 'Beantwortet', offline: 'Keine Verbindung. Es wird neu verbunden…',
     ended: 'Die Sitzung ist beendet', endedText: 'Vielen Dank fürs Mitmachen.', noSession: 'Diese Sitzung läuft nicht', noSessionText: 'Vielleicht ist sie vorbei, oder der Code stimmt nicht. Vergleichen Sie ihn mit der Leinwand.', other: 'Anderen Code eingeben',
+    changed: 'Diese Frage wurde geändert. Bitte antworten Sie neu.',
     problems: {
+      changed: 'Die Frage wurde gerade geändert. Ihre Antwort zählt nicht, bitte antworten Sie neu.',
       closed: 'Die Wahl ist schon geschlossen. Ihr Stimmzettel kam zu spät.',
       'moved-on': 'Die Präsentation ist schon weiter. Ihre Antwort kam zu spät.', limit: 'Mehr ist nicht möglich.', 'questions-closed': 'Neue Fragen sind gerade nicht möglich.',
       'too-fast': 'Das war zu schnell. Warten Sie ein paar Sekunden.', other: 'Das hat nicht geklappt. Versuchen Sie es noch einmal.',

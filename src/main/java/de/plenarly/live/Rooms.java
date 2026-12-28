@@ -118,7 +118,7 @@ public class Rooms {
     record Turnout(int invited, int people, long answered) {
     }
 
-    record AudienceView(String t, String title, int index, int total, Slide slide, boolean closed, Mine mine, Turnout turnout, boolean qaOpen,
+    record AudienceView(String t, String title, int index, int total, Slide slide, Integer asked, boolean closed, Mine mine, Turnout turnout, boolean qaOpen,
             List<Asking> questions) {
     }
 
@@ -255,6 +255,14 @@ public class Rooms {
         }
     }
 
+    /** The slides are different now. */
+    void edited(Long session) {
+        if (bots.isResolvable()) {
+            bots.get().react(session);
+        }
+        touch(session);
+    }
+
     private void endForgotten() {
         try {
             store.endForgotten().forEach(this::touch);
@@ -306,7 +314,7 @@ public class Rooms {
         LiveSession s = now.session();
         Slide slide = s.slide();
         return new AudienceView("audience", s.title, s.slideIndex, s.slides.size(), slide,
-                slide != null && s.closed(slide), slide == null ? null : mine(now, slide, participant),
+                slide == null ? null : slide.fingerprint(), slide != null && s.closed(slide), slide == null ? null : mine(now, slide, participant),
                 turnout, s.qaOpen, questions(now, participant));
     }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { imageUrl, randomId, STEPS, type AudienceView, type Slide } from '../api';
 import { useLanguage } from '../i18n';
@@ -50,6 +50,10 @@ export default function Attend() {
     return () => removeEventListener('hashchange', reload);
   }, []);
   useEffect(() => { scrollTo(0, 0); }, [view?.slide?.id]);
+  // The presenter changed the question while it was on this screen
+  const first = useRef({ slide: view?.slide?.id, asked: view?.asked });
+  if (first.current.slide !== view?.slide?.id) first.current = { slide: view?.slide?.id, asked: view?.asked };
+  const changed = first.current.asked !== view?.asked;
 
   if (problem?.reason === 'invited-only') {
     return (
@@ -81,7 +85,7 @@ export default function Attend() {
         {problem && <p className="notice" role="alert">{t.problems[problem.reason] ?? t.problems.other}</p>}
         {view.turnout && <p className="turnoutline">{t.present(view.turnout.people, view.turnout.invited)}{view.slide && view.slide.kind !== 'CONTENT' && <strong>{slide.turnout(view.turnout.answered, view.turnout.invited)}</strong>}</p>}
         {tab === 'questions' ? <Ask view={view} send={send} />
-          : view.slide ? <Respond key={view.slide.id} slide={view.slide} mine={view.mine!} closed={view.closed} send={send} />
+          : view.slide ? <Respond key={`${view.slide.id} ${view.asked}`} slide={view.slide} asked={view.asked} changed={changed} mine={view.mine!} closed={view.closed} send={send} />
           : <div className="message"><h1>{t.waiting}</h1><p>{t.waitingText}</p></div>}
       </main>
       <LegalLinks />
@@ -95,31 +99,32 @@ export default function Attend() {
 
 type Mine = NonNullable<AudienceView['mine']>;
 
-function Respond({ slide, mine, closed, send }: { slide: Slide; mine: Mine; closed: boolean; send: Send }) {
+function Respond({ slide, asked, changed, mine, closed, send }: { slide: Slide; asked: number | null; changed: boolean; mine: Mine; closed: boolean; send: Send }) {
   const { t: { attend: t } } = useLanguage();
   return (
     <article className="respond">
+      {changed && slide.kind !== 'CONTENT' && <p className="notice calm" role="status">{t.changed}</p>}
       {slide.image && <img src={imageUrl(slide.image)} alt="" />}
       {slide.title && <h1>{slide.title}</h1>}
       {slide.text && <p className="slide-body">{slide.text}</p>}
       {slide.kind === 'CONTENT' && !slide.title && !slide.text && <p>{t.look}</p>}
-      {slide.kind === 'CHOICE' && <Pick slide={slide} mine={mine.picks} send={send} />}
-      {slide.kind === 'SCALE' && <Rate slide={slide} mine={mine.ratings} send={send} />}
-      {slide.kind === 'ELECTION' && <Ballot slide={slide} mine={mine.ballot} closed={closed} send={(ballot) => send({ t: 'answer', slide: slide.id, ballot })}>{(sent) => <Received when={sent} />}</Ballot>}
-      {slide.kind === 'WORDS' && <Write slide={slide} mine={mine.texts} send={send} max={3} />}
-      {slide.kind === 'OPEN' && <Write slide={slide} mine={mine.texts} send={send} max={5} />}
+      {slide.kind === 'CHOICE' && <Pick slide={slide} asked={asked} mine={mine.picks} send={send} />}
+      {slide.kind === 'SCALE' && <Rate slide={slide} asked={asked} mine={mine.ratings} send={send} />}
+      {slide.kind === 'ELECTION' && <Ballot slide={slide} mine={mine.ballot} closed={closed} send={(ballot) => send({ t: 'answer', slide: slide.id, asked, ballot })}>{(sent) => <Received when={sent} />}</Ballot>}
+      {slide.kind === 'WORDS' && <Write slide={slide} asked={asked} mine={mine.texts} send={send} max={3} />}
+      {slide.kind === 'OPEN' && <Write slide={slide} asked={asked} mine={mine.texts} send={send} max={5} />}
     </article>
   );
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function Pick({ slide, mine, send }: { slide: Slide; mine: number[]; send: Send }) {
+function Pick({ slide, asked, mine, send }: { slide: Slide; asked: number | null; mine: number[]; send: Send }) {
   const { t: { attend: t } } = useLanguage();
   const [picks, setPicks] = useState(mine);
   const confirmed = JSON.stringify(mine);
   useEffect(() => setPicks(JSON.parse(confirmed)), [confirmed]);
-  const submit = (next: number[]) => send({ t: 'answer', slide: slide.id, picks: next });
+  const submit = (next: number[]) => send({ t: 'answer', slide: slide.id, asked, picks: next });
   function toggle(i: number) {
     const next = slide.multiple ? (picks.includes(i) ? picks.filter((p) => p !== i) : [...picks, i].sort((a, b) => a - b)) : [i];
     setPicks(next);
@@ -139,14 +144,14 @@ function Pick({ slide, mine, send }: { slide: Slide; mine: number[]; send: Send 
   );
 }
 
-function Rate({ slide, mine, send }: { slide: Slide; mine: (number | null)[]; send: Send }) {
+function Rate({ slide, asked, mine, send }: { slide: Slide; asked: number | null; mine: (number | null)[]; send: Send }) {
   const { t: { attend: t } } = useLanguage();
   const [ratings, setRatings] = useState(mine);
   const confirmed = JSON.stringify(mine);
   const answered = mine.some((r) => r !== null);
   useEffect(() => { if (answered) setRatings(JSON.parse(confirmed)); }, [confirmed, answered]);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); send({ t: 'answer', slide: slide.id, ratings }); }}>
+    <form onSubmit={(e) => { e.preventDefault(); send({ t: 'answer', slide: slide.id, asked, ratings }); }}>
       {slide.options.map((statement, i) => (
         <fieldset key={i} className="rate">
           <legend>{statement}</legend>
@@ -164,14 +169,14 @@ function Rate({ slide, mine, send }: { slide: Slide; mine: (number | null)[]; se
   );
 }
 
-function Write({ slide, mine, send, max }: { slide: Slide; mine: string[]; send: Send; max: number }) {
+function Write({ slide, asked, mine, send, max }: { slide: Slide; asked: number | null; mine: string[]; send: Send; max: number }) {
   const { t: { attend: t } } = useLanguage();
   const word = slide.kind === 'WORDS';
   const [text, setText] = useState('');
   const left = max - mine.length;
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (send({ t: 'answer', slide: slide.id, text })) setText('');
+    if (send({ t: 'answer', slide: slide.id, asked, text })) setText('');
   }
   return (
     <form onSubmit={submit}>

@@ -107,8 +107,15 @@ export const en = {
     conflict: 'This presentation was changed in another window. Reload to get that version; your latest changes here will be lost.', reload: 'Reload',
     unfinished: (n: number) => (n === 1 ? '1 slide is unfinished' : `${n} slides are unfinished`), missing: 'Unfinished', gone: 'This presentation doesn’t exist, or it belongs to another account.', back: 'To your presentations',
   },
+  live: {
+    running: 'Running now', runningAs: (code: string) => `Running now with code ${code}`, pending: 'Nobody sees your changes yet.', current: 'Everyone sees this version.', unfinished: 'Fill in the unfinished slides first.',
+    bringIn: 'Bring in live', stage: 'To the big screen', failed: 'The changes were not brought in.',
+    sure: 'Delete answers and change?', confirm: 'Delete answers and change', release: 'Change anyway…',
+    locked: (n: number) => (n === 0 ? 'This slide was already shown and is locked.' : `This slide is locked: ${people(n)} already answered.`),
+    past: (title: string, n: number) => (n === 0 ? `“${title}” was already shown, without any answers so far.` : `${people(n)} already answered “${title}”. As soon as you bring in the changed slide live, these answers are deleted for good. Then everyone can answer again.`),
+  },
   present: {
-    closeElection: 'Close election and show result', reopenElection: 'Hide result and reopen election',
+    edit: 'Edit', editText: 'Change slides in a new tab', closeElection: 'Close election and show result', reopenElection: 'Hide result and reopen election',
     invitedOnly: 'Invited people only', personalLink: 'Open the link in your email.', present: (n: number, of: number) => `${n} of ${of} here`, sending: (n: number, of: number) => `Sending emails: ${n} of ${of}`, sentAll: (n: number) => (n === 1 ? '1 email sent' : `${n} emails sent`), undelivered: (n: number) => (n === 1 ? '1 email could not be sent' : `${n} emails could not be sent`), inviteMore: 'Invite more people', checkMails: 'Check emails',
     joinAt: 'Join at', code: 'Code', qr: 'QR code to join', seated: (n: number) => (n === 0 ? 'Nobody is here yet' : `${people(n)} here`),
     start: 'Start', previous: 'Previous slide', next: 'Next slide', lobby: 'Join page', reveal: 'Reveal results', conceal: 'Hide results', questions: 'Questions', fullscreen: 'Full screen',
@@ -127,7 +134,9 @@ export const en = {
     ask: 'Your question', askHint: 'Everybody can read it, without a name.', submitQuestion: 'Send question', noQuestions: 'Nobody has asked anything yet.', closed: 'New questions are closed at the moment.',
     support: 'Support', supported: 'Supported', yours: 'Yours', done: 'Answered', offline: 'No connection. Reconnecting…',
     ended: 'The session is over', endedText: 'Thank you for taking part.', noSession: 'This session isn’t running', noSessionText: 'It may be over, or the code is wrong. Compare it with the big screen.', other: 'Enter another code',
+    changed: 'This question was changed. Please answer again.',
     problems: {
+      changed: 'The question was just changed. Your answer doesn’t count, please answer again.',
       closed: 'The election is already closed. Your ballot came too late.',
       'moved-on': 'The presenter has moved on. Your answer came too late.', limit: 'You’ve reached the limit.', 'questions-closed': 'New questions are closed at the moment.',
       'too-fast': 'That was too fast. Wait a few seconds.', other: 'That didn’t work. Try again.',

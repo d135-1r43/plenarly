@@ -372,6 +372,13 @@ td:last-child { padding-right: 0; }
 .canvas { padding: 1.5rem; background: var(--mist); overflow-y: auto; }
 .canvas > .notice, .undo { margin-bottom: 1rem; }
 .undo { display: flex; align-items: center; gap: .75rem; }
+.livebar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-bottom: 1rem; padding: .75rem 1rem; border-left: 4px solid var(--signal); background: #fff; }
+.locked { margin: 0 0 1.25rem; padding: .9rem 1rem; border-left: 4px solid var(--plum); background: var(--mist); }
+.locked > .btn { margin-top: .6rem; }
+.settings .form { display: grid; gap: 1.1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings .form:disabled { opacity: .55; }
+.livebar p { flex: 1 1 12rem; line-height: 1.35; }
+.livebar strong { display: block; }
 .settings { display: grid; align-content: start; gap: 1.1rem; padding: 1.5rem; border-left: 1px solid var(--line); overflow-y: auto; }
 .settings h2 { font-size: 1.25rem; }
 .slideactions { display: flex; flex-wrap: wrap; gap: .4rem; }

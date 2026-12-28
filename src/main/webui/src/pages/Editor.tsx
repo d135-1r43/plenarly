@@ -5,6 +5,7 @@ import { useLanguage } from '../i18n';
 import { Desk, Problem, useAttempt } from '../ui/Desk';
 import { OpenSession } from '../ui/Invite';
 import { ElectionForm } from '../ui/Election';
+import { LiveBar, Locked, useLive } from '../ui/Live';
 import { EMPTY, SlideView } from '../ui/SlideView';
 
 interface Content { title: string; slides: Slide[] }
@@ -15,6 +16,7 @@ const PAUSE_MS = 700;
 function useDeck(id: string) {
   const [content, setContent] = useState<Content | null>(null);
   const [status, setStatus] = useState<Status>('saved');
+  const [saved, setSaved] = useState(0);
   const [gone, setGone] = useState(false);
   const latest = useRef<Content | null>(null);
   const stored = useRef<Content | null>(null);
@@ -34,6 +36,7 @@ function useDeck(id: string) {
           setStatus('saving');
           version.current = (await api.saveDeck(id, { ...sent, version: version.current })).version;
           stored.current = sent;
+          setSaved(version.current);
         }
         setStatus('saved');
         return true;
@@ -84,18 +87,19 @@ function useDeck(id: string) {
     };
   }, [id, flush]);
 
-  return { content, status, gone, change, flush };
+  return { content, status, saved, gone, change, flush };
 }
 
 export default function Editor() {
   const { id = '' } = useParams();
   const go = useNavigate();
   const { t: { editor: t, decks, kinds } } = useLanguage();
-  const { content, status, gone, change, flush } = useDeck(id);
+  const { content, status, saved, gone, change, flush } = useDeck(id);
   const { problem, attempt } = useAttempt();
   const [chosen, setChosen] = useState<string | null>(null);
   const [removed, setRemoved] = useState<{ slide: Slide; at: number } | null>(null);
   const [opening, setOpening] = useState(false);
+  const live = useLive(Number(id), saved);
 
   if (gone) return <Desk><div className="page blankslate"><h1>{t.gone}</h1><Link className="btn" to="/decks">{t.back}</Link></div></Desk>;
   if (!content) return <Desk>{null}</Desk>;
@@ -103,6 +107,7 @@ export default function Editor() {
   const { slides } = content;
   const at = Math.max(0, slides.findIndex((s) => s.id === chosen));
   const slide = slides[at] as Slide | undefined;
+  const past = slide && live.locked(slide.id);
   const unfinished = slides.filter((s) => !complete(s)).length;
 
   const setSlides = (edit: (s: Slide[]) => Slide[]) => change((c) => ({ ...c, slides: edit(c.slides) }));
@@ -158,6 +163,7 @@ export default function Editor() {
 
         <div className="canvas">
           {status === 'conflict' && <p className="notice" role="alert">{t.conflict} <button type="button" className="btn" onClick={() => location.reload()}>{t.reload}</button></p>}
+          <LiveBar live={live} ready={slides.length > 0 && !unfinished && status !== 'conflict'} flush={flush} />
           <Problem>{problem}</Problem>
           {removed && (
             <p className="undo" role="status">{t.removed} <button type="button" className="btn" onClick={() => { insert(removed.slide, removed.at); setRemoved(null); }}>{t.undo}</button></p>
@@ -174,9 +180,10 @@ export default function Editor() {
               <button type="button" className="btn" disabled={at === 0} onClick={() => move(-1)}>{t.up}</button>
               <button type="button" className="btn" disabled={at === slides.length - 1} onClick={() => move(1)}>{t.down}</button>
               <button type="button" className="btn" onClick={() => insert({ ...slide, id: randomId() }, at + 1)}>{t.duplicate}</button>
-              <button type="button" className="btn" onClick={remove}>{t.remove}</button>
+              <button type="button" className="btn" disabled={!!past} onClick={remove}>{t.remove}</button>
             </div>
-            <Form slide={slide} update={update} />
+            {past && <Locked past={past} onRelease={() => live.release([slide.id])} />}
+            <fieldset className="form" disabled={!!past}><Form slide={slide} update={update} /></fieldset>
           </section>
         )}
       </div>

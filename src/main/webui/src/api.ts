@@ -26,6 +26,8 @@ export interface PresenterView {
 }
 export interface AudienceView {
   t: 'audience'; title: string; index: number; total: number; slide: Slide | null;
+  /** Stands for the slide as it is now. Sent along with the answer, because the presenter can change it at any time. */
+  asked: number | null;
   /** An election whose result is on the screen. */
   closed: boolean;
   mine: { picks: number[]; ratings: (number | null)[]; texts: string[]; ballot: number[] | null } | null;
@@ -36,8 +38,12 @@ export interface AudienceView {
 export interface DeckSummary { id: number; title: string; slideCount: number; ready: boolean; updatedAt: string }
 export interface Draft { title: string; slides: Slide[]; version?: number }
 export interface Deck extends Required<Draft> { id: number; updatedAt: string }
-export interface SessionSummary { id: number; title: string; code: string; running: boolean; startedAt: string; endedAt: string | null; people: number; invited: number | null }
-export interface PresenterDesk { id: number; title: string; code: string; presenterKey: string; running: boolean; joinBase: string }
+export interface SessionSummary { id: number; title: string; code: string; running: boolean; startedAt: string; endedAt: string | null; people: number; invited: number | null; deckId: number | null }
+export interface PresenterDesk { id: number; title: string; code: string; presenterKey: string; running: boolean; joinBase: string; deckId: number | null }
+/** A slide that was on the screen or has answers. */
+export interface Past { slide: string; title: string; people: number }
+/** Whether the presentation differs from what the running session has, and what can't simply be changed any more. */
+export interface Changes { pending: boolean; past: Past[] }
 export interface Report {
   id: number; title: string; running: boolean; startedAt: string; endedAt: string | null; people: number; invited: number | null;
   slides: { slide: Slide; results: Results }[]; questions: { text: string; votes: number; state: 'OPEN' | 'ANSWERED' | 'HIDDEN' }[];
@@ -108,6 +114,9 @@ export const api = {
   retryInvitations: (id: number) => call<void>('POST', `/sessions/${id}/invitations/retry`),
   sessions: () => call<SessionSummary[]>('GET', '/sessions'),
   session: (id: string) => call<PresenterDesk>('GET', `/sessions/${id}`),
+  changes: (id: number) => call<Changes>('GET', `/sessions/${id}/changes`),
+  /** Changes nothing if slides from the past are different that are not in `discard`, and returns those. */
+  bringIn: (id: number, discard: string[]) => call<{ refused: Past[] }>('POST', `/sessions/${id}/changes`, { discard }),
   report: (id: string) => call<Report>('GET', `/sessions/${id}/results`),
   deleteSession: (id: number) => call<void>('DELETE', `/sessions/${id}`),
   exists: (code: string) => call<{ exists: boolean }>('GET', `/rooms/${encodeURIComponent(code)}`),

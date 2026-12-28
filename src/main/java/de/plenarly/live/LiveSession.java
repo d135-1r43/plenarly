@@ -23,6 +23,10 @@ public class LiveSession extends PanacheEntity {
     @Column(nullable = false, updatable = false)
     public String owner;
 
+    /** The presentation it was started from. Null once that is deleted. */
+    @Column(updatable = false)
+    public Long deckId;
+
     @Column(nullable = false, length = 6)
     public String code;
 
@@ -43,6 +47,10 @@ public class LiveSession extends PanacheEntity {
     /** Ids of the slides whose hidden results the presenter has shown, separated by spaces. */
     @Column(nullable = false, columnDefinition = "text")
     public String revealed;
+
+    /** Ids of the slides that were on the screen, separated by spaces. */
+    @Column(nullable = false, columnDefinition = "text")
+    public String shown = "";
 
     @Column(nullable = false)
     public boolean qaOpen;
@@ -71,7 +79,7 @@ public class LiveSession extends PanacheEntity {
     }
 
     public boolean resultsVisible(Slide slide) {
-        return !slide.hideResults() || revealedIds().contains(slide.id());
+        return !slide.hideResults() || ids(revealed).contains(slide.id());
     }
 
     /** Nobody votes knowing the result: once it is shown, an election with hidden results takes no more ballots. */
@@ -80,13 +88,32 @@ public class LiveSession extends PanacheEntity {
     }
 
     void reveal(Slide slide, boolean on) {
-        Set<String> ids = revealedIds();
-        if (on ? ids.add(slide.id()) : ids.remove(slide.id())) {
-            revealed = String.join(" ", ids);
+        revealed = with(revealed, slide, on);
+    }
+
+    /** Remembers what is on the screen now. */
+    void show() {
+        if (slide() != null) {
+            shown = with(shown, slide(), true);
         }
     }
 
-    private Set<String> revealedIds() {
-        return new LinkedHashSet<>(revealed.isEmpty() ? List.of() : List.of(revealed.split(" ")));
+    void forget(Slide slide) {
+        shown = with(shown, slide, false);
+        revealed = with(revealed, slide, false);
+    }
+
+    private static String with(String list, Slide slide, boolean on) {
+        Set<String> ids = ids(list);
+        if (on) {
+            ids.add(slide.id());
+        } else {
+            ids.remove(slide.id());
+        }
+        return String.join(" ", ids);
+    }
+
+    static Set<String> ids(String list) {
+        return new LinkedHashSet<>(list.isEmpty() ? List.of() : List.of(list.split(" ")));
     }
 }
