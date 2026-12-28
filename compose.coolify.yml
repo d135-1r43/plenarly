@@ -1,8 +1,14 @@
-# Plenarly behind Coolify's Traefik. Coolify reads this file straight from the repo.
-#   Build pack "Docker Compose", with "Preserve repository during deployment" switched on,
-#   because the files mounted from ./deploy and ./keycloak must be on the server.
-#   Domains go on the caddy service: https://plenarly.de,https://www.plenarly.de
-# Coolify generates every SERVICE_PASSWORD_*. The other variables: see .env.example. Data: /opt/plenarly/db. For any other server use compose.yml.
+# plenarly.de, run by Coolify. This file is the whole truth about what runs there:
+#   1. A push to main is tested and built by .github/workflows/ci.yml.
+#   2. The workflow then writes the new image into this file and commits it.
+#   3. GitHub tells Coolify about that commit, and Coolify deploys this file.
+# To go back, revert the commit that brought the image in ("Deploy ...") and push.
+#
+# In Coolify: build pack "Docker Compose", "Preserve repository during deployment" on, because the files
+# mounted from ./deploy and ./keycloak must be on the server; watch path compose.coolify.yml; domains on the
+# caddy service: https://plenarly.de,https://www.plenarly.de
+# Only secrets and personal details are set there: SMTP_PASSWORD, LEGAL_NAME, LEGAL_ADDRESS, LEGAL_EMAIL.
+# Coolify generates every SERVICE_PASSWORD_*. Data: /opt/plenarly/db. For any other server use compose.yml.
 services:
   # Traefik handles HTTPS; Caddy only decides which paths are public
   caddy:
@@ -10,7 +16,7 @@ services:
     restart: unless-stopped
     expose: ["80"]
     environment:
-      PUBLIC_URL: ${PUBLIC_URL:?}
+      PUBLIC_URL: https://plenarly.de
     volumes:
       - ./deploy/Caddyfile.coolify:/etc/caddy/Caddyfile:ro
     healthcheck:
@@ -22,29 +28,29 @@ services:
       app: { condition: service_healthy }
 
   app:
-    image: ghcr.io/d135-1r43/plenarly:${PLENARLY_VERSION:-latest}
+    image: ghcr.io/d135-1r43/plenarly:sha-c4e8e4184e0c5755ad8162c2321fa06bcec8db1e
     restart: unless-stopped
     environment:
-      PLENARLY_PUBLIC_URL: ${PUBLIC_URL}
+      PLENARLY_PUBLIC_URL: https://plenarly.de
       # For the legal notice and the privacy policy
-      PLENARLY_LEGAL_NAME: ${LEGAL_NAME:-}
-      PLENARLY_LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
-      PLENARLY_LEGAL_EMAIL: ${LEGAL_EMAIL:-}
+      PLENARLY_LEGAL_NAME: ${LEGAL_NAME:?}
+      PLENARLY_LEGAL_ADDRESS: ${LEGAL_ADDRESS:?}
+      PLENARLY_LEGAL_EMAIL: ${LEGAL_EMAIL:?}
       PLENARLY_LEGAL_PHONE: ${LEGAL_PHONE:-}
       PLENARLY_LEGAL_REPRESENTATIVE: ${LEGAL_REPRESENTATIVE:-}
       PLENARLY_LEGAL_REGISTER: ${LEGAL_REGISTER:-}
       PLENARLY_LEGAL_VAT_ID: ${LEGAL_VAT_ID:-}
       PLENARLY_LEGAL_DATA_PROTECTION_OFFICER: ${LEGAL_DATA_PROTECTION_OFFICER:-}
-      PLENARLY_LEGAL_HOSTING: ${LEGAL_HOSTING:-}
-      PLENARLY_LEGAL_MAIL: ${LEGAL_MAIL:-}
-      PLENARLY_LEGAL_MAIL_IN_USA: ${LEGAL_MAIL_IN_USA:-false}
+      PLENARLY_LEGAL_HOSTING: Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Deutschland
+      PLENARLY_LEGAL_MAIL: 'Resend (Plus Five Five, Inc.), 2261 Market Street #5039, San Francisco, CA 94114, USA'
+      PLENARLY_LEGAL_MAIL_IN_USA: "true"
       # The contact form uses the same mail server as Keycloak, always with STARTTLS
-      PLENARLY_LEGAL_CONTACT_FORM: ${MAIL_ENABLED:-false}
-      QUARKUS_MAILER_HOST: ${SMTP_HOST:-localhost}
-      QUARKUS_MAILER_PORT: ${SMTP_PORT:-587}
-      QUARKUS_MAILER_FROM: ${SMTP_FROM:-plenarly@localhost}
-      QUARKUS_MAILER_USERNAME: ${SMTP_USER:-}
-      QUARKUS_MAILER_PASSWORD: ${SMTP_PASSWORD:-}
+      PLENARLY_LEGAL_CONTACT_FORM: "true"
+      QUARKUS_MAILER_HOST: smtp.resend.com
+      QUARKUS_MAILER_PORT: "587"
+      QUARKUS_MAILER_FROM: noreply@plenarly.de
+      QUARKUS_MAILER_USERNAME: resend
+      QUARKUS_MAILER_PASSWORD: ${SMTP_PASSWORD:?}
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/plenarly
       QUARKUS_DATASOURCE_USERNAME: plenarly
       QUARKUS_DATASOURCE_PASSWORD: ${SERVICE_PASSWORD_64_PLENARLYDB}
@@ -69,7 +75,7 @@ services:
     restart: unless-stopped
     command: start --import-realm
     # Admin console, on this machine only: http://localhost:8190/auth/admin
-    ports: ["127.0.0.1:${KEYCLOAK_ADMIN_PORT:-8190}:8080"]
+    ports: ["127.0.0.1:8190:8080"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${SERVICE_PASSWORD_64_KEYCLOAKADMIN}
@@ -77,8 +83,8 @@ services:
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${SERVICE_PASSWORD_64_KEYCLOAKDB}
-      KC_HOSTNAME: ${PUBLIC_URL}/auth
-      KC_HOSTNAME_ADMIN: http://localhost:${KEYCLOAK_ADMIN_PORT:-8190}/auth
+      KC_HOSTNAME: https://plenarly.de/auth
+      KC_HOSTNAME_ADMIN: http://localhost:8190/auth
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HTTP_ENABLED: "true"
       KC_HTTP_RELATIVE_PATH: /auth
@@ -86,16 +92,16 @@ services:
       KC_PROXY_HEADERS: xforwarded
       KC_HEALTH_ENABLED: "true"
       # Filled into keycloak/realm-plenarly.json when the realm is first created
-      PUBLIC_URL: ${PUBLIC_URL}
+      PUBLIC_URL: https://plenarly.de
       OIDC_CLIENT_SECRET: ${SERVICE_PASSWORD_64_OIDC}
-      MAIL_ENABLED: ${MAIL_ENABLED:-false}
-      SMTP_HOST: ${SMTP_HOST:-localhost}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_FROM: ${SMTP_FROM:-plenarly@localhost}
-      SMTP_AUTH: ${SMTP_AUTH:-true}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      MAIL_ENABLED: "true"
+      SMTP_HOST: smtp.resend.com
+      SMTP_PORT: "587"
+      SMTP_FROM: noreply@plenarly.de
+      SMTP_AUTH: "true"
+      SMTP_USER: resend
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?}
+      SMTP_STARTTLS: "true"
     volumes:
       - ./keycloak/realm-plenarly.json:/opt/keycloak/data/import/plenarly-realm.json:ro
       - ./keycloak/themes/plenarly:/opt/keycloak/themes/plenarly:ro

@@ -6,6 +6,8 @@ on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+    # Reverting a deployment must not build and deploy the newest code again
+    paths-ignore: [ compose.coolify.yml ]
   pull_request:
     branches: [ main ]
 
@@ -115,6 +117,31 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
+
+  # GitOps: Git says which image runs on plenarly.de. Coolify deploys when this commit arrives.
+  # A push made with GITHUB_TOKEN starts no new workflow, so this doesn't go round in circles.
+  deploy:
+    needs: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Write the new image into compose.coolify.yml
+        run: |
+          set -eu
+          sed -i -E "s|(image: $IMAGE:).*|\1sha-$GITHUB_SHA|" compose.coolify.yml
+          grep -q "image: $IMAGE:sha-$GITHUB_SHA" compose.coolify.yml
+          git diff --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qam "Deploy ${GITHUB_SHA::7}"
+          git pull -q --rebase
+          git push -q
 
   release:
     needs: publish

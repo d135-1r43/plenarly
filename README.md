@@ -92,7 +92,19 @@ That starts Caddy (automatic HTTPS), the app, Keycloak and Postgres. Only Caddy 
 - **Later changes:** `PUBLIC_URL`, `OIDC_CLIENT_SECRET` and the mail settings are copied into Keycloak when it first
   starts. After that, change them in the admin console too.
 - **Backup:** `docker compose exec postgres pg_dumpall -U postgres > backup.sql` contains all accounts, decks and results.
-- **Behind Coolify:** `compose.coolify.yml` leaves HTTPS to Coolify's proxy; its first lines say how to set it up.
+
+## plenarly.de
+
+[compose.coolify.yml](compose.coolify.yml) describes what runs on plenarly.de, down to the exact image. Nobody deploys by hand:
+
+1. Push to `main`. GitHub Actions tests, builds and publishes the image.
+2. The workflow writes that image into `compose.coolify.yml` and commits it as `Deploy <commit>`.
+3. Coolify sees the commit and deploys it.
+
+To go back, `git revert` the last `Deploy` commit and push. The next push to `main` deploys the newest code again. The
+database is not rolled back.
+
+Secrets and personal details are set in Coolify; the file's first lines list them.
 
 ## Release
 
