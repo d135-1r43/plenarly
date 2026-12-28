@@ -67,6 +67,7 @@ class DeckResourceTest {
         given().get("/api/decks").then().statusCode(401);
         given().get("/api/sessions").then().statusCode(401);
         given().get("/api/me").then().statusCode(401);
+        given().get("/api/auth/password").then().statusCode(401);
         given().contentType("application/octet-stream").body(PNG).post("/api/images").then().statusCode(401);
         as("alice").get("/api/me").then().body("username", is("alice"));
     }

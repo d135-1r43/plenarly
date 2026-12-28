@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { api, ApiError, signInAgain, LOGOUT } from '../api';
+import { api, ApiError, signInAgain, LOGOUT, type Me } from '../api';
 import { useLanguage } from '../i18n';
-import { LanguageSelect } from './LanguageSelect';
 import { LegalLinks } from './LegalLinks';
 
 export const Logo = () => (
@@ -24,28 +23,39 @@ export function Desk({ bar, children }: { bar?: ReactNode; children: ReactNode }
         {bar ?? <MainBar />}
       </header>
       <main>{children}</main>
-      {!bar && <LegalLinks />}
+      {!bar && <LegalLinks account />}
     </div>
   );
 }
 
 function MainBar() {
   const { t } = useLanguage();
-  const [username, setUsername] = useState('');
-  useEffect(() => { api.me().then((me) => setUsername(me.username), () => {}); }, []);
+  const [me, setMe] = useState<Me | null>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => { api.me().then(setMe, () => {}); }, []);
   return (
     <>
       <nav aria-label={t.nav.main}>
         <NavLink to="/decks">{t.nav.decks}</NavLink>
         <NavLink to="/sessions">{t.nav.sessions}</NavLink>
       </nav>
-      <div className="account">
-        <LanguageSelect />
-        {username && <><span className="username" title={username}>{username}</span><a href={LOGOUT} onClick={() => remember(false)}>{t.nav.logOut}</a></>}
-      </div>
+      {me && (
+        <div className="account">
+          <button type="button" className="avatarbutton" popoverTarget="account" aria-label={t.account.menu(me.username)}><Avatar name={me.username} /></button>
+          <div id="account" popover="auto" ref={menu}>
+            <div className="who"><Avatar name={me.username} /><p><strong>{me.username}</strong>{me.email && <span>{me.email}</span>}</p></div>
+            <Link to="/account" onClick={() => menu.current?.hidePopover()}>{t.account.title}</Link>
+            <a href={LOGOUT} onClick={() => remember(false)}>{t.nav.logOut}</a>
+          </div>
+        </div>
+      )}
     </>
   );
 }
+
+export const Avatar = ({ name }: { name: string }) => (
+  <span className="avatar" aria-hidden="true">{name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((part) => [...part][0]).join('').toUpperCase()}</span>
+);
 
 const KEY = 'plenarly.signedIn';
 /** Only decides which buttons the landing page shows. */

@@ -7,7 +7,7 @@ a big screen; the audience answers on their phones, without an app or an account
 - **Presenting:** full screen, keyboard and clicker control, results that stay hidden until they are revealed
 - **Audience questions:** open throughout the session, with votes; the presenter marks them as answered or hides them
 - **Afterwards:** results per session, CSV export, deletion with everything that belongs to it
-- **Languages:** English and German. The app follows the browser until somebody picks a language.
+- **Languages:** English and German. The app follows the browser until somebody picks a language, in the profile or at the foot of the public pages.
   Texts are in `src/main/webui/src/i18n/`, those of the sign-in pages in `keycloak/themes/plenarly/login/messages/`.
 
 ## Run it for development

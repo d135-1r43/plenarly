@@ -4,7 +4,6 @@ import { KINDS, loginUrl, registerUrl, type Kind, type Results, type Slide } fro
 import { useLanguage, type Texts } from '../i18n';
 import { Logo, wasSignedIn } from '../ui/Desk';
 import { Hall } from '../ui/Hall';
-import { LanguageSelect } from '../ui/LanguageSelect';
 import { LegalLinks } from '../ui/LegalLinks';
 import { useRolling } from '../ui/motion';
 import { EMPTY, SlideView } from '../ui/SlideView';
@@ -27,7 +26,6 @@ export default function Home() {
         <header className="sitenav">
           <Logo />
           <nav aria-label={nav.main}>
-            <LanguageSelect />
             <Link to="/join">{nav.join}</Link>
             {!wasSignedIn() && <a href={loginUrl()}>{nav.logIn}</a>}
           </nav>

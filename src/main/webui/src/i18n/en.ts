@@ -57,6 +57,10 @@ export const en = {
     imprint: 'Legal notice', privacy: 'Privacy policy', provider: 'Provider', representative: 'Represented by', contact: 'Contact', email: 'Email', phone: 'Phone',
     register: 'Register entry', vatId: 'VAT ID', asOf: 'As of', missing: 'The operator of this installation has not entered their details yet.',
   },
+  account: {
+    menu: (name: string) => `Account of ${name}`, title: 'Profile and settings', profile: 'Profile', settings: 'Settings', failed: 'Your profile could not be loaded.',
+    languageText: 'For everything you see in Plenarly in this browser.', password: 'Password', passwordText: 'You choose a new one on the sign-in page.', changePassword: 'Change password',
+  },
   contact: {
     title: 'Write to us', email: 'Your email address', text: 'Your message', submit: 'Send message', sending: 'Sending …', sent: (x: string) => `Your message has been sent. We will reply to ${x}.`,
     many: 'Too many messages have been sent from your connection. Try again in an hour or write us an email.', failed: 'The message could not be sent. Try again or write us an email.',

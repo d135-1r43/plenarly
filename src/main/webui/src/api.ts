@@ -53,6 +53,9 @@ export function resume() {
   if (path) history.replaceState(null, '', path);
 }
 export const LOGOUT = '/api/auth/logout';
+export const passwordUrl = () => `/api/auth/password?ui_locales=${language()}`;
+
+export type Me = { username: string; email: string | null };
 export const imageUrl = (id: string) => `/api/images/${id}`;
 export const csvUrl = (id: number) => `/api/sessions/${id}/results.csv?lang=${language()}`;
 
@@ -77,7 +80,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export const api = {
-  me: () => call<{ username: string }>('GET', '/me'),
+  me: () => call<Me>('GET', '/me'),
   operator: () => call<Operator>('GET', '/legal'),
   contact: (message: { email: string; text: string; website: string }) => call<void>('POST', '/contact', message),
   decks: () => call<DeckSummary[]>('GET', '/decks'),

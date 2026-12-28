@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useLanguage } from '../i18n';
 import { Logo } from '../ui/Desk';
-import { LanguageSelect } from '../ui/LanguageSelect';
 import { LegalLinks } from '../ui/LegalLinks';
 
 /** For everybody who can't scan the code. */
@@ -24,8 +23,8 @@ export default function Join() {
   }
 
   return (
-    <div className="phone">
-      <header><Link className="home" to="/"><Logo /></Link><LanguageSelect /></header>
+    <div className="phone joining">
+      <header><Link className="home" to="/"><Logo /></Link></header>
       <main>
         <form className="joinform" onSubmit={join}>
           <h1>{t.title}</h1>

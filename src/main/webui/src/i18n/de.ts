@@ -57,6 +57,10 @@ export const de: Texts = {
     imprint: 'Impressum', privacy: 'Datenschutzerklärung', provider: 'Anbieter', representative: 'Vertreten durch', contact: 'Kontakt', email: 'E-Mail', phone: 'Telefon',
     register: 'Registereintrag', vatId: 'Umsatzsteuer-Identifikationsnummer', asOf: 'Stand:', missing: 'Der Betreiber dieser Installation hat seine Angaben noch nicht hinterlegt.',
   },
+  account: {
+    menu: (name) => `Konto von ${name}`, title: 'Profil und Einstellungen', profile: 'Profil', settings: 'Einstellungen', failed: 'Ihr Profil konnte nicht geladen werden.',
+    languageText: 'Für alles, was Sie in diesem Browser in Plenarly sehen.', password: 'Passwort', passwordText: 'Ein neues legen Sie auf der Anmeldeseite fest.', changePassword: 'Passwort ändern',
+  },
   contact: {
     title: 'Schreiben Sie uns', email: 'Ihre E-Mail-Adresse', text: 'Ihre Nachricht', submit: 'Nachricht senden', sending: 'Wird gesendet …', sent: (x) => `Ihre Nachricht ist gesendet. Wir antworten an ${x}.`,
     many: 'Über Ihre Verbindung wurden zu viele Nachrichten gesendet. Versuchen Sie es in einer Stunde noch einmal oder schreiben Sie uns eine E-Mail.', failed: 'Die Nachricht konnte nicht gesendet werden. Versuchen Sie es noch einmal oder schreiben Sie uns eine E-Mail.',

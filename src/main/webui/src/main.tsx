@@ -5,6 +5,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { resume } from './api';
+import Account from './pages/Account';
 import Attend from './pages/Attend';
 import Demo from './pages/Demo';
 import Decks from './pages/Decks';
@@ -29,6 +30,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/present/:id" element={<Present />} />
         <Route path="/sessions" element={<Sessions />} />
         <Route path="/sessions/:id" element={<Report />} />
+        <Route path="/account" element={<Account />} />
         <Route path="/impressum" element={<Imprint />} />
         <Route path="/datenschutz" element={<Privacy />} />
         {import.meta.env.DEV && <Route path="/demo/:kind" element={<Demo />} />}

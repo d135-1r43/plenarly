@@ -35,6 +35,13 @@ addEventListener('languagechange', refresh);
 // Other tabs
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) refresh(); });
 
+/** The other language, for people without an account. Back in the browser's language, nothing needs to be remembered. */
+export function switchLanguage() {
+  const other: Lang = current.lang === 'de' ? 'en' : 'de';
+  localStorage.removeItem(KEY);
+  prefer(read().lang === other ? 'auto' : other);
+}
+
 export function prefer(preference: Preference) {
   if (preference === 'auto') localStorage.removeItem(KEY);
   else localStorage.setItem(KEY, preference);

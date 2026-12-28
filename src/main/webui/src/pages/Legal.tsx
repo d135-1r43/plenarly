@@ -4,7 +4,6 @@ import { api, type Operator } from '../api';
 import { useLanguage } from '../i18n';
 import { Logo } from '../ui/Desk';
 import { ContactForm } from '../ui/ContactForm';
-import { LanguageSelect } from '../ui/LanguageSelect';
 import { LegalLinks } from '../ui/LegalLinks';
 
 /** Change it together with the text of the privacy policy. */
@@ -18,7 +17,7 @@ function Paper({ title, children }: { title: string; children: (operator: Operat
   useEffect(() => { scrollTo(0, 0); }, []);
   return (
     <div className="paper">
-      <header className="sitenav"><Link className="home" to="/"><Logo /></Link><LanguageSelect /></header>
+      <header className="sitenav"><Link className="home" to="/"><Logo /></Link></header>
       <main>
         <h1>{title}</h1>
         {failed && <p className="notice" role="alert">{retry}</p>}
@@ -100,7 +99,7 @@ const German = ({ of: o }: { of: Operator }) => (
       <thead><tr><th>Eintrag</th><th>Wofür</th><th>Wie lange</th></tr></thead>
       <tbody>
         <tr><td>Kennung je Sitzung</td><td>Ein Neuladen zählt nicht doppelt</td><td>Bis Sie die Browserdaten löschen</td></tr>
-        <tr><td>Gewählte Sprache</td><td>Nur wenn Sie eine Sprache auswählen</td><td>Bis Sie „Automatisch“ wählen oder die Browserdaten löschen</td></tr>
+        <tr><td>Gewählte Sprache</td><td>Nur wenn Sie eine Sprache auswählen</td><td>Bis Sie zur Sprache Ihres Browsers zurückwechseln oder die Browserdaten löschen</td></tr>
         <tr><td>„Angemeldet“</td><td>Die Startseite zeigt den passenden Knopf</td><td>Bis Sie sich abmelden</td></tr>
         <tr><td>Letzte Seite</td><td>Nach erneuter Anmeldung geht es dort weiter</td><td>Bis zur Anmeldung oder bis der Tab geschlossen wird</td></tr>
         <tr><td>Anmelde-Cookies</td><td>Sie bleiben angemeldet, die Anmeldung ist geschützt</td><td>Bis zur Abmeldung, höchstens 7 Tage</td></tr>
@@ -171,7 +170,7 @@ const English = ({ of: o }: { of: Operator }) => (
       <thead><tr><th>Entry</th><th>What for</th><th>How long</th></tr></thead>
       <tbody>
         <tr><td>Identifier per session</td><td>A reload does not count twice</td><td>Until you clear the browser's data</td></tr>
-        <tr><td>Chosen language</td><td>Only if you pick a language</td><td>Until you pick “Automatic” or clear the browser's data</td></tr>
+        <tr><td>Chosen language</td><td>Only if you pick a language</td><td>Until you switch back to your browser's language or clear the browser's data</td></tr>
         <tr><td>“Logged in”</td><td>The home page shows the right button</td><td>Until you log out</td></tr>
         <tr><td>Last page</td><td>You continue there after logging in again</td><td>Until you log in or close the tab</td></tr>
         <tr><td>Login cookies</td><td>You stay logged in, and the login is protected</td><td>Until you log out, 7 days at most</td></tr>

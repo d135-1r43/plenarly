@@ -45,7 +45,7 @@ class Visitor:
         form = {"username": name, "email": name + "@example.test", "password": password, "password-confirm": password}
         _, _, landed = self.open(urllib.parse.urljoin(url, action), "POST", urllib.parse.urlencode(form).encode())
         check("registering leads to the presentations", landed, BASE + "/decks")
-        check("the session belongs to the new user", self.api("GET", "/me"), (200, {"username": name}))
+        check("the session belongs to the new user", self.api("GET", "/me"), (200, {"username": name, "email": name + "@example.test"}))
 
 
 def check(what, got, wanted):
