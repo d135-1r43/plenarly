@@ -55,6 +55,11 @@ const DEMOS: Record<string, { slide: Slide; results: Results }> = {
       ],
     },
   },
+  'open-few': { slide: slide('OPEN', 'Womit sollten wir aufhören?'), results: { ...EMPTY, people: 2, entries: [{ id: 0, text: 'Alle in CC setzen' }, { id: 1, text: 'Besprechungen ohne Tagesordnung' }] } },
+  'open-many': {
+    slide: slide('OPEN', 'Womit sollten wir aufhören?'),
+    results: { ...EMPTY, people: 60, entries: Array.from({ length: 60 }, (_, id) => ({ id, text: ['Besprechungen ohne Tagesordnung', 'Alle in CC setzen', 'Entscheidungen immer wieder neu aufrollen. Wenn etwas beschlossen ist, sollte es auch einmal gelten.', 'Folien ausdrucken', 'Dasselbe in drei Systeme eintragen'][id % 5] })) },
+  },
   open: {
     slide: slide('OPEN', 'Womit sollten wir aufhören?'),
     results: {

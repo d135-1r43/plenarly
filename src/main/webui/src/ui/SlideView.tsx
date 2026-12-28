@@ -82,9 +82,9 @@ function Chart({ slide, results, onHide }: Required<Pick<Props, 'slide'>> & { re
       const entries = results.entries ?? [];
       if (!entries.length) return <p className="faint">{t.noTexts}</p>;
       return (
-        <ul className="entries">
-          {entries.map((e) => <li key={e.id}>{e.text}{onHide && <Hide label={t.remove(e.text)} onClick={() => onHide({ id: e.id })} />}</li>)}
-        </ul>
+        <div className="entries"><ul>
+          {entries.map((e) => <li key={e.id} className={`vote${e.id % 8}`}><span>{e.text}</span>{onHide && <Hide label={t.remove(e.text)} onClick={() => onHide({ id: e.id })} />}</li>)}
+        </ul></div>
       );
     }
     default: return null;
