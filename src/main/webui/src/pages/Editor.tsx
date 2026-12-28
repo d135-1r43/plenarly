@@ -94,6 +94,7 @@ export default function Editor() {
   const { problem, attempt } = useAttempt();
   const [chosen, setChosen] = useState<string | null>(null);
   const [removed, setRemoved] = useState<{ slide: Slide; at: number } | null>(null);
+  const [opening, setOpening] = useState(false);
 
   if (gone) return <Desk><div className="page blankslate"><h1>{t.gone}</h1><Link className="btn" to="/decks">{t.back}</Link></div></Desk>;
   if (!content) return <Desk>{null}</Desk>;
@@ -119,7 +120,6 @@ export default function Editor() {
     setChosen((slides[at + 1] ?? slides[at - 1])?.id ?? null);
     setSlides((all) => all.toSpliced(at, 1));
   };
-  const [opening, setOpening] = useState(false);
   const present = () => attempt(decks.failed.open, async () => { if (await flush()) setOpening(true); });
 
   return (
