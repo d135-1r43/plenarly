@@ -37,6 +37,9 @@ public class SessionStore {
     @Inject
     Images images;
 
+    @Inject
+    InvitationStore invitations;
+
     private final SecureRandom random = new SecureRandom();
 
     /** What a participant may not do right now; the reason is shown on their phone. */
@@ -52,12 +55,13 @@ public class SessionStore {
     record Asked(Question question, Set<String> voters) {
     }
 
-    /** Everything the screens show at one moment. {@code answers} are those to the current slide. */
-    record Snapshot(LiveSession session, List<Answer> answers, List<Asked> questions) {
+    /** Everything the screens show at one moment. {@code answers} are those to the current slide, {@code mails} may be null. */
+    record Snapshot(LiveSession session, List<Answer> answers, List<Asked> questions, InvitationStore.Mails mails) {
     }
 
+    /** {@code emails}: the only people who can take part, or null for everybody who knows the code. */
     @Transactional
-    public LiveSession open(String owner, String title, List<Slide> slides) {
+    public LiveSession open(String owner, String title, List<Slide> slides, List<String> emails) {
         LiveSession s = new LiveSession();
         s.owner = owner;
         s.title = title;
@@ -65,6 +69,7 @@ public class SessionStore {
         s.slideIndex = LiveSession.LOBBY;
         s.revealed = "";
         s.qaOpen = true;
+        s.invited = emails == null ? null : 0;
         s.startedAt = Instant.now();
         byte[] key = new byte[24];
         random.nextBytes(key);
@@ -72,7 +77,10 @@ public class SessionStore {
         do {
             s.code = String.valueOf(100_000 + random.nextInt(900_000));
         } while (LiveSession.running(s.code) != null);
-        s.persist();
+        s.persistAndFlush();
+        if (emails != null) {
+            invitations.add(s.id, owner, emails);
+        }
         return s;
     }
 
@@ -90,7 +98,7 @@ public class SessionStore {
         }
         Slide slide = s.slide();
         List<Answer> answers = slide == null ? List.of() : Answer.list("sessionId = ?1 and slideId = ?2", id, slide.id());
-        return new Snapshot(s, answers, questions(id));
+        return new Snapshot(s, answers, questions(id), s.invited == null ? null : invitations.mails(id));
     }
 
     @Transactional
@@ -155,6 +163,7 @@ public class SessionStore {
         LiveSession s = LiveSession.findById(id);
         if (s != null && s.endedAt == null) {
             s.endedAt = Instant.now();
+            invitations.forget(id);
         }
     }
 
@@ -162,7 +171,10 @@ public class SessionStore {
     @Transactional
     List<Long> endForgotten() {
         List<LiveSession> old = LiveSession.list("endedAt is null and startedAt < ?1", Instant.now().minus(7, ChronoUnit.DAYS));
-        old.forEach(s -> s.endedAt = Instant.now());
+        old.forEach(s -> {
+            s.endedAt = Instant.now();
+            invitations.forget(s.id);
+        });
         return old.stream().map(s -> s.id).toList();
     }
 
@@ -182,6 +194,9 @@ public class SessionStore {
         if (slide == null || !slide.id().equals(m.slide())) {
             throw new Refused("moved-on");
         }
+        // One at a time per person: two devices with the same link could otherwise each leave an answer
+        em.createNativeQuery("select cast(pg_advisory_xact_lock(hashtextextended(:who, 0)) as text)")
+                .setParameter("who", id + participant).getSingleResult();
         switch (slide.kind()) {
             case CONTENT -> throw new Refused("bad-message");
             case CHOICE -> {

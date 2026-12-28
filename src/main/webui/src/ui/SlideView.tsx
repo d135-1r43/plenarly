@@ -10,6 +10,8 @@ interface Props {
   /** Missing while the results are hidden. */
   results: Results | null;
   answered?: number;
+  /** How many could have answered, if only invited people take part. */
+  invited?: number | null;
   /** Lets the presenter take a word or an answer off the screen. */
   onHide?: (what: { id: number } | { word: string }) => void;
 }
@@ -17,7 +19,7 @@ interface Props {
 const EMPTY: Results = { people: 0, counts: null, ratings: null, words: null, entries: null };
 
 /** One slide the way the room sees it. All sizes follow the font size of the surrounding `.screen` or page. */
-export function SlideView({ slide, results, answered, onHide }: Props) {
+export function SlideView({ slide, results, answered, invited, onHide }: Props) {
   const { t: { slide: t } } = useLanguage();
   const asks = slide.kind !== 'CONTENT';
   const people = results?.people ?? answered ?? 0;
@@ -27,7 +29,8 @@ export function SlideView({ slide, results, answered, onHide }: Props) {
         <h2 className={slide.title ? '' : 'faint'}>{slide.title || t.untitled}</h2>
         {slide.text && <p className="slide-body">{slide.text}</p>}
         {asks && (results ? <Chart slide={slide} results={results} onHide={onHide} /> : <p className="concealed">{t.hidden}</p>)}
-        {asks && !(results && asFan(slide)) && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people) : t.answers(people)}</p>}
+        {asks && invited != null && <p className="turnout">{t.turnout(people, invited)}</p>}
+        {asks && invited == null && !(results && asFan(slide)) && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people) : t.answers(people)}</p>}
       </div>
       {slide.image && <img src={imageUrl(slide.image)} alt="" />}
     </article>

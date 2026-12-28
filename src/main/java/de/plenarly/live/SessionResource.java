@@ -23,7 +23,10 @@ import io.quarkus.security.Authenticated;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -51,18 +54,40 @@ public class SessionResource {
     Rooms rooms;
 
     @Inject
+    InvitationStore invitationStore;
+
+    @Inject
+    Invitations invitations;
+
+    @Inject
     EntityManager em;
+
+    @ConfigProperty(name = "plenarly.invitations.enabled", defaultValue = "false")
+    boolean invitationsEnabled;
 
     @ConfigProperty(name = "plenarly.public-url")
     Optional<String> publicUrl;
 
-    public record Open(@NotNull Long deckId) {
+    /** Without {@code emails} everybody who knows the code can take part, otherwise only these people. */
+    public record Open(@NotNull Long deckId, @Size(min = 1, max = 5000) List<@NotNull @Email @Pattern(regexp = "\\S+") @Size(max = 254) String> emails) {
+    }
+
+    public record Invite(@NotNull @Size(min = 1, max = 5000) List<@NotNull @Email @Pattern(regexp = "\\S+") @Size(max = 254) String> emails) {
+    }
+
+    /** {@code left} is how many more mails this account can send today. */
+    public record Allowance(boolean available, int left) {
+    }
+
+    /** Addresses that got no mail. */
+    public record Undelivered(List<String> failed) {
     }
 
     public record Opened(Long id, String code) {
     }
 
-    public record Summary(Long id, String title, String code, boolean running, Instant startedAt, Instant endedAt, long people) {
+    public record Summary(Long id, String title, String code, boolean running, Instant startedAt, Instant endedAt, long people,
+            Integer invited) {
     }
 
     /** {@code joinBase} is the address participants can reach this server at. */
@@ -75,18 +100,25 @@ public class SessionResource {
     public record Asked(String text, int votes, Question.State state) {
     }
 
-    public record Report(Long id, String title, boolean running, Instant startedAt, Instant endedAt, long people,
+    public record Report(Long id, String title, boolean running, Instant startedAt, Instant endedAt, long people, Integer invited,
             List<SlideResults> slides, List<Asked> questions) {
     }
 
     @POST
     @ResponseStatus(201)
-    public Opened open(@Valid @NotNull Open request, @Context HttpHeaders headers) {
+    public Opened open(@Valid @NotNull Open request, @Context HttpHeaders headers, @Context UriInfo uri) {
+        if (request.emails() != null) {
+            requireInvitations();
+        }
         Deck deck = Deck.owned(request.deckId(), user.id());
         if (!deck.ready()) {
             throw new ClientErrorException("This presentation still has incomplete slides", Status.CONFLICT);
         }
-        LiveSession s = store.open(user.id(), deck.displayTitle(Wording.of(headers)), deck.slides.stream().map(Slide::tidy).toList());
+        LiveSession s = store.open(user.id(), deck.displayTitle(Wording.of(headers)), deck.slides.stream().map(Slide::tidy).toList(),
+                request.emails());
+        if (request.emails() != null) {
+            invitations.send(s.id, letter(headers, uri));
+        }
         return new Opened(s.id, s.code);
     }
 
@@ -99,7 +131,7 @@ public class SessionResource {
         Map<Long, Long> people = new HashMap<>();
         rows.forEach(r -> people.put(((Number) r[0]).longValue(), ((Number) r[1]).longValue()));
         return LiveSession.<LiveSession> list("owner = ?1 order by startedAt desc", user.id()).stream()
-                .map(s -> new Summary(s.id, s.title, s.code, s.endedAt == null, s.startedAt, s.endedAt, people.getOrDefault(s.id, 0L)))
+                .map(s -> new Summary(s.id, s.title, s.code, s.endedAt == null, s.startedAt, s.endedAt, people.getOrDefault(s.id, 0L), s.invited))
                 .toList();
     }
 
@@ -111,13 +143,62 @@ public class SessionResource {
     }
 
     @GET
+    @Path("/invitations")
+    public Allowance allowance() {
+        return new Allowance(invitationsEnabled, invitationStore.left(user.id()));
+    }
+
+    @GET
+    @Path("/{id}/invitations")
+    public Undelivered undelivered(Long id) {
+        return new Undelivered(invitationStore.failed(LiveSession.owned(id, user.id()).id));
+    }
+
+    /** More people, after the session was opened. */
+    @POST
+    @Path("/{id}/invitations")
+    public void invite(Long id, @Valid @NotNull Invite request, @Context HttpHeaders headers, @Context UriInfo uri) {
+        requireInvitedOnly(id);
+        invitationStore.add(id, user.id(), request.emails());
+        invitations.send(id, letter(headers, uri));
+        rooms.touch(id);
+    }
+
+    @POST
+    @Path("/{id}/invitations/retry")
+    public void retry(Long id, @Context HttpHeaders headers, @Context UriInfo uri) {
+        requireInvitedOnly(id);
+        invitationStore.retry(id, user.id());
+        invitations.send(id, letter(headers, uri));
+        rooms.touch(id);
+    }
+
+    private void requireInvitedOnly(Long id) {
+        requireInvitations();
+        LiveSession s = LiveSession.owned(id, user.id());
+        if (s.invited == null || s.endedAt != null) {
+            throw new ClientErrorException("Only for running sessions with invitations", Status.CONFLICT);
+        }
+    }
+
+    private void requireInvitations() {
+        if (!invitationsEnabled) {
+            throw new ClientErrorException("This installation sends no mails", Status.CONFLICT);
+        }
+    }
+
+    private Invitations.Letter letter(HttpHeaders headers, UriInfo uri) {
+        return new Invitations.Letter(Wording.of(headers) == Wording.DE, joinBase(uri), user.name());
+    }
+
+    @GET
     @Path("/{id}/results")
     public Report results(Long id) {
         LiveSession s = LiveSession.owned(id, user.id());
         List<Answer> answers = Answer.list("sessionId", id);
         Map<String, List<Answer>> bySlide = answers.stream().collect(Collectors.groupingBy(a -> a.slideId));
         return new Report(s.id, s.title, s.endedAt == null, s.startedAt, s.endedAt,
-                answers.stream().map(a -> a.participant).distinct().count(),
+                answers.stream().map(a -> a.participant).distinct().count(), s.invited,
                 s.slides.stream().map(slide -> new SlideResults(slide, Results.of(slide, bySlide.getOrDefault(slide.id(), List.of())))).toList(),
                 store.questions(id).stream().map(q -> new Asked(q.question().text, q.voters().size(), q.question().state)).toList());
     }

@@ -1,0 +1,84 @@
+package de.plenarly.live;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import org.jboss.logging.Logger;
+
+import de.plenarly.live.InvitationStore.Next;
+import io.quarkus.mailer.MailTemplate.MailTemplateInstance;
+import io.quarkus.runtime.StartupEvent;
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
+/** Sends the personal links in the background, a few at a time, because mail servers slow down whoever is in a hurry. */
+@ApplicationScoped
+public class Invitations {
+
+    private static final Logger LOG = Logger.getLogger(Invitations.class);
+    private static final int AT_ONCE = 2;
+    private static final int TRIES = 3;
+
+    @Inject
+    InvitationStore store;
+
+    @Inject
+    Rooms rooms;
+
+    private final ExecutorService sender = Executors.newFixedThreadPool(AT_ONCE, Thread.ofPlatform().name("plenarly-mail-", 0).daemon().factory());
+
+    /** What all mails of a session have in common. {@code site} is where the app runs, without a slash at the end. */
+    record Letter(boolean german, String site, String host) {
+    }
+
+    /** The mail, see templates/Invitations. */
+    record invite(boolean german, String title, String host, String link, String site) implements MailTemplateInstance {
+    }
+
+    void start(@Observes StartupEvent event) {
+        store.recover();
+    }
+
+    @PreDestroy
+    void stop() {
+        sender.shutdownNow();
+    }
+
+    void send(Long session, Letter letter) {
+        sender.execute(() -> {
+            try {
+                for (Next mail = store.next(session); mail != null; mail = store.next(session)) {
+                    store.done(mail, deliver(mail, letter));
+                    rooms.touch(session);
+                }
+            } catch (RuntimeException e) {
+                LOG.errorf(e, "Could not send the invitations of session %d", session);
+            }
+        });
+    }
+
+    private static boolean deliver(Next mail, Letter letter) {
+        // Browsers keep what follows the # to themselves, so the key is in no server's log
+        String link = letter.site() + "/s/" + mail.code() + "#" + mail.ticket().key();
+        String title = mail.title().replaceAll("\\s+", " ");
+        for (int attempt = 1; attempt <= TRIES; attempt++) {
+            try {
+                new invite(letter.german(), title, letter.host(), link, letter.site()).to(mail.email())
+                        .subject((letter.german() ? "Einladung: " : "Invitation: ") + title).sendAndAwait();
+                return true;
+            } catch (RuntimeException e) {
+                // Without the address: logs outlive the session
+                LOG.warnf("Could not send an invitation, attempt %d of %d: %s", attempt, TRIES, e.getClass().getSimpleName());
+                try {
+                    Thread.sleep(1500L * attempt);
+                } catch (InterruptedException stop) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+            }
+        }
+        return false;
+    }
+}

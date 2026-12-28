@@ -32,7 +32,7 @@ export default function Report() {
             <div className="pagehead">
               <div>
                 <h1>{data.title}</h1>
-                <p>{when(data.startedAt)}, {t.tookPart(data.people)}</p>
+                <p>{when(data.startedAt)}, {data.invited === null ? t.tookPart(data.people) : t.turnout(data.people, data.invited)}</p>
               </div>
               {data.running && <Link className="btn primary" to={`/present/${data.id}`}>{sessions.resume}</Link>}
               <a className="btn" href={csvUrl(data.id)} download>{t.csv}</a>
@@ -40,7 +40,7 @@ export default function Report() {
             {data.slides.filter((s) => s.slide.kind !== 'CONTENT').map(({ slide, results }) => (
               <section key={slide.id} className="reported">
                 <p className="where">{t.slide(data.slides.findIndex((s) => s.slide.id === slide.id) + 1)}</p>
-                <SlideView slide={{ ...slide, image: null }} results={results} />
+                <SlideView slide={{ ...slide, image: null }} results={results} invited={data.invited} />
               </section>
             ))}
             <section className="reported">

@@ -5,6 +5,8 @@ a big screen; the audience answers on their phones, without an app or an account
 
 - **Slides:** content (title, text, image), poll, word cloud, rating from 1 to 5, open question
 - **Presenting:** full screen, keyboard and clicker control, results that stay hidden until they are revealed
+- **Invited people only:** instead of a public code, everybody on a list of email addresses gets a personal link. One link is one
+  vote, answers stay anonymous, and everybody sees how many of the invited are there and have answered
 - **Audience questions:** open throughout the session, with votes; the presenter marks them as answered or hides them
 - **Afterwards:** results per session, CSV export, deletion with everything that belongs to it
 - **Languages:** English and German. The app follows the browser until somebody picks a language, in the profile or at the foot of the public pages.
@@ -19,7 +21,8 @@ Needs JDK 25+, Node and Docker.
 ```
 
 This also starts Postgres and Keycloak from `compose-devservices.yml`. Open <http://localhost:8090> and log in as `dev` with
-the password `plenarly-dev`, or register (any address works, no mail is sent). Phones must be on the same network; the join
+the password `plenarly-dev`, or register (any address works, Keycloak sends no mail here). The app's own mails, such as invitations, end up at
+<http://localhost:8025>. Phones must be on the same network; the join
 page shows this computer's LAN address. Present from `localhost`: the login only accepts that address in development.
 
 Every result slide with sample answers, for design work: `/demo/poll`, `/demo/fan`, `/demo/words`, `/demo/rating` and
@@ -34,6 +37,7 @@ delete that folder to start over. Keycloak's admin console is at <http://localho
 | 5174 | Vite, behind the app |
 | 5434 | Postgres |
 | 8190 | Keycloak |
+| 8025, 1025 | Mailpit, which catches the app's mails |
 
 ```bash
 ./mvnw test   # starts its own throwaway Postgres, needs no Keycloak
@@ -52,6 +56,11 @@ Quarkus serves the API, the WebSocket and the React app (through Quinoa) from on
 - **Presenters** are Keycloak users. The browser only holds an encrypted, http-only cookie.
 - **Participants** are a random id that their browser makes up per session. Clearing the browser's data makes a new person, so
   this is no substitute for a formal or binding vote.
+- **Invited participants** are identified by the key in their personal link. The key follows the `#`, so no server logs it, and
+  the database only has a hash of it (`ticket`) that is not connected to the address (`invitation`). The random id at the answers
+  is another hash of the key: it can't be traced back without the link. Addresses and tickets are deleted when the session ends;
+  the number of invited people stays. The CSV then has no person and no time. Limits: whoever delivers the mails sees the links, a
+  forwarded link is a forwarded vote, a lost link can't be replaced, and in very small groups answers can be guessed.
 - **Sessions** end when the presenter ends them, or by themselves after seven days.
 
 | Address | For |
@@ -85,6 +94,8 @@ That starts Caddy (automatic HTTPS), the app, Keycloak and Postgres. Only Caddy 
   `PLENARLY_VERSION=local`, `PUBLIC_URL=http://localhost:8088` and `HTTP_PORT=8088`.
 - **Mail:** without it, anyone can register with an address that isn't theirs, and nobody can reset a password. For a
   public site set `MAIL_ENABLED=true` and the `SMTP_*` values before the first start.
+  Invitations need it too; an account can send 500 a day (`INVITATIONS_PER_DAY`). Check your mail
+  provider's own limits.
   The mails' look is in `keycloak/themes/plenarly/email` and, for the contact form, `src/main/resources/templates`.
 - **Legal notice and privacy policy:** `/impressum` and `/datenschutz` show the `LEGAL_*` values from `.env`. The privacy policy
   describes what this code does; adapt `pages/Legal.tsx` if you change that or add analytics or other services.

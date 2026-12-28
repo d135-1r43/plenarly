@@ -1,6 +1,7 @@
 package de.plenarly.live;
 
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,7 +9,10 @@ import java.util.stream.Collectors;
 
 import de.plenarly.deck.Slide;
 
-/** One row per answer, then one per question. People are numbered from 1 within the session; their ids stay here. */
+/**
+ * One row per answer, then one per question. People are numbered from 1 within the session; their ids stay here. With invited
+ * people only, person and time are missing and the order says nothing, because together they could give somebody away.
+ */
 final class CsvExport {
 
     private CsvExport() {
@@ -21,20 +25,26 @@ final class CsvExport {
         row(csv, separator, german
                 ? List.of("Folie", "Frage", "Art", "Person", "Antwort", "Wert", "Ausgeblendet", "Zeit (UTC)")
                 : List.of("Slide", "Question", "Type", "Person", "Answer", "Value", "Hidden", "Time (UTC)"));
+        boolean secret = s.invited != null;
         Map<String, Integer> people = new HashMap<>();
+        if (secret) {
+            answers = answers.stream().sorted(Comparator.comparing((Answer a) -> a.item, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(a -> a.amount, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(a -> a.text, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
+        }
         Map<String, List<Answer>> bySlide = answers.stream().collect(Collectors.groupingBy(a -> a.slideId));
         for (int i = 0; i < s.slides.size(); i++) {
             Slide slide = s.slides.get(i);
             for (Answer a : bySlide.getOrDefault(slide.id(), List.of())) {
-                row(csv, separator, List.of(i + 1, slide.title(), type(slide.kind(), german), person(people, a.participant),
+                row(csv, separator, List.of(i + 1, slide.title(), type(slide.kind(), german), secret ? "" : person(people, a.participant),
                         a.item == null ? a.text : slide.options().get(a.item), a.amount == null ? "" : a.amount, yes(a.hidden, german),
-                        a.createdAt.truncatedTo(ChronoUnit.SECONDS)));
+                        secret ? "" : a.createdAt.truncatedTo(ChronoUnit.SECONDS)));
             }
         }
         for (SessionStore.Asked q : questions) {
-            row(csv, separator, List.of("", "", german ? "Publikumsfrage" : "Audience question", person(people, q.question().participant),
+            row(csv, separator, List.of("", "", german ? "Publikumsfrage" : "Audience question", secret ? "" : person(people, q.question().participant),
                     q.question().text, q.voters().size(), yes(q.question().state == Question.State.HIDDEN, german),
-                    q.question().createdAt.truncatedTo(ChronoUnit.SECONDS)));
+                    secret ? "" : q.question().createdAt.truncatedTo(ChronoUnit.SECONDS)));
         }
         return csv.toString();
     }

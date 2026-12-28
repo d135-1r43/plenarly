@@ -18,6 +18,7 @@ export const de: Texts = {
     OPEN: { name: 'Offene Frage', about: 'Antworten in eigenen Worten' },
   },
   slide: {
+    turnout: (n, of) => `${n} von ${of} haben geantwortet`,
     untitled: 'Folie ohne Titel', option: (n) => `Option ${n}`, votes: (n) => (n === 1 ? '1 Stimme' : `${n} Stimmen`),
     answers: (n) => (n === 1 ? '1 Antwort' : `${n} Antworten`), hidden: 'Die Ergebnisse sind noch verdeckt', noWords: 'Hier erscheinen die Wörter, sobald sie eintreffen',
     noTexts: 'Hier erscheinen die Antworten, sobald sie eintreffen', deviation: (x) => `Standardabweichung ± ${x}`, average: (x) => `${x} im Durchschnitt`, step: (step, n) => `${step}: ${n}`,
@@ -50,6 +51,7 @@ export const de: Texts = {
       'Wer teilnimmt, gibt weder Namen noch E-Mail-Adresse an. Der Browser denkt sich eine Zufallszahl aus, damit ein Neuladen nicht doppelt zählt.',
       'Nur das Konto der vortragenden Person kann die Ergebnisse öffnen. Im Export sind die Personen ab 1 durchnummeriert.',
       'Wer eine Sitzung löscht, löscht auch ihre Antworten, Fragen und Stimmen.',
+      'Bei Einladungen liegen E-Mail-Adressen und Antworten getrennt. Niemand kann nachsehen, wer was geantwortet hat.',
     ],
     finale: 'Ihre nächste Sitzung hat etwas zu sagen.',
   },
@@ -73,6 +75,13 @@ export const de: Texts = {
     sure: (title) => `„${title}“ löschen?`, sureText: 'Die Folien lassen sich nicht wiederherstellen. Ergebnisse früherer Sitzungen bleiben erhalten.',
     failed: { load: 'Ihre Präsentationen konnten nicht geladen werden.', create: 'Die Präsentation konnte nicht angelegt werden.', duplicate: 'Die Präsentation konnte nicht dupliziert werden.', remove: 'Die Präsentation konnte nicht gelöscht werden.', open: 'Die Sitzung konnte nicht gestartet werden.' },
   },
+  invite: {
+    who: 'Wer darf teilnehmen?', everybody: 'Alle mit dem Code', everybodyText: 'Die Leinwand zeigt einen QR-Code und sechs Ziffern.', only: 'Nur Eingeladene', onlyText: 'Alle bekommen einen persönlichen Link per E-Mail. Jede Person hat eine Stimme, die Antworten bleiben anonym.',
+    unavailable: 'Nicht verfügbar, weil diese Installation keine E-Mails verschickt.', addresses: 'E-Mail-Adressen', example: 'anna@example.com\nBen Müller <ben@example.com>\n…', hint: 'Einfach einfügen, aus Excel, Outlook oder einer Liste. Die Trennzeichen sind egal.',
+    recognised: (n) => (n === 1 ? '1 Adresse erkannt' : `${n} Adressen erkannt`), doubles: (n) => (n === 1 ? '1 doppelte weggelassen' : `${n} doppelte weggelassen`), unclear: (n) => (n === 1 ? 'Nicht erkannt und nicht eingeladen:' : `${n} Einträge nicht erkannt und nicht eingeladen:`),
+    tooMany: (left) => `Heute können Sie noch ${left} Einladungen verschicken.`, submit: (n) => (n === 0 ? 'Einladen' : n === 1 ? '1 Person einladen' : `${n} Personen einladen`),
+    more: 'Weitere einladen', moreText: 'Wer schon eingeladen ist, bekommt keine zweite E-Mail. Die Gesamtzahl steigt für alle sichtbar.', undelivered: (n) => (n === 1 ? 'Diese E-Mail ging nicht raus:' : 'Diese E-Mails gingen nicht raus:'), retry: 'Noch einmal versuchen', failed: 'Die Einladungen konnten nicht verschickt werden.',
+  },
   editor: {
     title: 'Titel der Präsentation', slides: 'Folien', add: 'Folie hinzufügen', preview: 'Vorschau', settings: 'Einstellungen der Folie', heading: 'Titel', question: 'Frage', text: 'Text', more: 'Erläuterung (optional)',
     image: 'Bild', addImage: 'Bild auswählen', removeImage: 'Bild entfernen', uploading: 'Wird hochgeladen…', tooBig: 'Das Bild ist größer als 5 MB. Wählen Sie ein kleineres.',
@@ -86,6 +95,7 @@ export const de: Texts = {
     unfinished: (n) => (n === 1 ? '1 Folie ist unfertig' : `${n} Folien sind unfertig`), missing: 'Unfertig', gone: 'Diese Präsentation gibt es nicht, oder sie gehört zu einem anderen Konto.', back: 'Zu Ihren Präsentationen',
   },
   present: {
+    invitedOnly: 'Nur für Eingeladene', personalLink: 'Öffnen Sie den Link aus Ihrer E‑Mail.', present: (n, of) => `${n} von ${of} sind da`, sending: (n, of) => `E-Mails werden verschickt: ${n} von ${of}`, sentAll: (n) => (n === 1 ? '1 E-Mail verschickt' : `${n} E-Mails verschickt`), undelivered: (n) => (n === 1 ? '1 E-Mail ging nicht raus' : `${n} E-Mails gingen nicht raus`), inviteMore: 'Weitere einladen', checkMails: 'E-Mails prüfen',
     joinAt: 'Teilnehmen unter', code: 'Code', qr: 'QR-Code zum Teilnehmen', seated: (n) => (n === 0 ? 'Noch ist niemand da' : `${people(n)} im Saal`),
     start: 'Starten', previous: 'Vorherige Folie', next: 'Nächste Folie', lobby: 'Beitrittsseite', reveal: 'Ergebnisse zeigen', conceal: 'Ergebnisse verdecken', questions: 'Fragen', fullscreen: 'Vollbild',
     end: 'Sitzung beenden', sure: 'Diese Sitzung beenden?', sureText: 'Die Smartphones werden getrennt und der Code gilt nicht mehr. Die Ergebnisse sind gespeichert.', confirm: 'Sitzung beenden',
@@ -94,6 +104,7 @@ export const de: Texts = {
     keys: 'Tasten: Pfeile zum Blättern, R Ergebnisse, Q Fragen, F Vollbild', gone: 'Diese Sitzung gibt es nicht, oder sie gehört zu einem anderen Konto.', back: 'Zu Ihren Sitzungen',
   },
   attend: {
+    present: (n, of) => `${n} von ${of} sind da`, invitedOnly: 'Nur für Eingeladene', invitedOnlyText: 'Öffnen Sie den persönlichen Link aus Ihrer Einladung per E-Mail. Der Code allein reicht für diese Sitzung nicht.',
     waiting: 'Sie sind dabei', waitingText: 'Hier erscheint die erste Folie, sobald es losgeht.', look: 'Schauen Sie auf die Leinwand.', slide: 'Folie', questions: 'Fragen',
     pickOne: 'Wählen Sie eine Option', pickMany: 'Wählen Sie beliebig viele Optionen', send: 'Senden', change: 'Antwort ändern', sent: 'Ihre Antwort ist angekommen. Sie können sie noch ändern.', sentText: 'Gesendet',
     word: 'Ihr Wort', wordsLeft: (n) => (n === 1 ? 'Noch 1 Wort möglich' : `Noch ${n} Wörter möglich`), wordsDone: 'Sie haben alle Ihre Wörter gesendet.',
@@ -107,9 +118,10 @@ export const de: Texts = {
     },
   },
   sessions: {
+    of: (n, of) => `${n} von ${of}`,
     none: 'Noch keine Sitzungen', noneText: 'Wenn Sie präsentieren, finden Sie hier die Ergebnisse.', toDecks: 'Zu Ihren Präsentationen', name: 'Präsentation', started: 'Beginn', people: 'Teilgenommen', running: 'Läuft',
     results: 'Ergebnisse', resume: 'Weiter präsentieren', remove: 'Löschen', sure: (title) => `„${title}“ löschen?`, sureText: 'Alle Antworten, Fragen und Stimmen dieser Sitzung werden endgültig gelöscht.',
     failed: { load: 'Ihre Sitzungen konnten nicht geladen werden.', remove: 'Die Sitzung konnte nicht gelöscht werden.' },
   },
-  report: { csv: 'CSV herunterladen', questions: 'Fragen aus dem Publikum', noQuestions: 'Niemand hat eine Frage gestellt.', answered: 'Beantwortet', hidden: 'Ausgeblendet', slide: (n) => `Folie ${n}`, tookPart: (n) => `${people(n)} ${n === 1 ? 'hat' : 'haben'} teilgenommen`, gone: 'Diese Ergebnisse gibt es nicht, oder sie gehören zu einem anderen Konto.' },
+  report: { turnout: (n, of) => `${n} von ${of} Eingeladenen haben teilgenommen`, csv: 'CSV herunterladen', questions: 'Fragen aus dem Publikum', noQuestions: 'Niemand hat eine Frage gestellt.', answered: 'Beantwortet', hidden: 'Ausgeblendet', slide: (n) => `Folie ${n}`, tookPart: (n) => `${people(n)} ${n === 1 ? 'hat' : 'haben'} teilgenommen`, gone: 'Diese Ergebnisse gibt es nicht, oder sie gehören zu einem anderen Konto.' },
 };

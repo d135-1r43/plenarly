@@ -87,7 +87,21 @@ button:disabled { cursor: not-allowed; }
 dialog { width: min(30rem, calc(100vw - 2rem)); padding: 1.75rem; border: 0; border-radius: 8px; color: var(--ink); }
 dialog::backdrop { background: rgb(31 26 51 / .5); }
 dialog h2 { font-size: 1.375rem; margin-bottom: .6rem; overflow-wrap: anywhere; }
-dialog form { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.5rem; }
+dialog form[method='dialog'], dialog .actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.5rem; }
+dialog.wide { width: min(42rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.access { display: grid; gap: .6rem; margin: 1rem 0 1.25rem; }
+.access label { display: flex; gap: .8rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.access label:has(:checked) { border-color: var(--plum); box-shadow: inset 0 0 0 1px var(--plum); }
+.access label:has(:disabled) { color: var(--ink-soft); cursor: default; }
+.access input { flex: none; width: 1.2rem; height: 1.2rem; margin: .15rem 0 0; accent-color: var(--plum); }
+.access strong { display: block; font-weight: 600; }
+.addresses { min-height: 9rem; line-height: 1.5; }
+dialog #addresses-hint { margin-top: .5rem; }
+.recognised { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin: .75rem 0; font-variant-numeric: tabular-nums; }
+.recognised strong { font-weight: 600; }
+dialog .notice { margin-bottom: .75rem; }
+dialog .notice ul { margin: .25rem 0 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
+dialog .notice .btn { margin-top: .6rem; }
 
 /* --- The hall --- */
 .hall svg { display: block; width: 100%; }
@@ -376,6 +390,9 @@ td:last-child { padding-right: 0; }
 .qr { width: min(100%, 44vh); margin: 0 auto .8em; border-radius: 8px; overflow: hidden; background: #fff; }
 .qr svg { display: block; width: 100%; height: auto; }
 .bigcode { font-size: clamp(3rem, 6.4vw, 9rem); font-weight: 680; line-height: 1.05; font-variation-settings: var(--wide); font-variant-numeric: tabular-nums; }
+.personal { display: grid; justify-items: start; gap: .8em; text-align: left; }
+.personal h1 { font-size: clamp(2rem, 4vw, 5.5rem); line-height: 1.05; font-variation-settings: var(--wide); }
+.personal .notice { font-size: 1rem; }
 .lobby .hall { width: min(100%, 125vh); margin: auto; }
 .lobby .well { font-size: clamp(1.125rem, 1.9vw, 2.5rem); font-weight: 600; }
 .controls { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; padding: .75rem 1.25rem; background: var(--hall-deep); transition: opacity .3s; }
@@ -407,6 +424,8 @@ td:last-child { padding-right: 0; }
 .phone .btn.big { width: 100%; }
 .phone .field input, .phone .field textarea { font-size: 1.1875rem; }
 .message { display: grid; align-content: center; gap: .75rem; flex: 1; }
+.turnoutline { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem 1rem; margin-bottom: 1.25rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.turnoutline strong { font-weight: 600; }
 .message .btn { justify-self: start; margin-top: .75rem; }
 .respond { display: grid; gap: 1.1rem; }
 .respond img { width: 100%; max-height: 40vh; object-fit: contain; }

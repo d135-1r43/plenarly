@@ -36,8 +36,10 @@ services:
       PLENARLY_LEGAL_MAIL: ${LEGAL_MAIL:-}
       PLENARLY_LEGAL_MAIL_IN_USA: ${LEGAL_MAIL_IN_USA:-false}
       PLENARLY_LEGAL_ACCESS_LOG: ${LEGAL_ACCESS_LOG:-false}
-      # The contact form uses the same mail server as Keycloak, always with STARTTLS
+      # The contact form and invitations use the same mail server as Keycloak, always with STARTTLS
       PLENARLY_LEGAL_CONTACT_FORM: ${MAIL_ENABLED:-false}
+      PLENARLY_INVITATIONS_ENABLED: ${MAIL_ENABLED:-false}
+      PLENARLY_INVITATIONS_PER_DAY: ${INVITATIONS_PER_DAY:-500}
       QUARKUS_MAILER_HOST: ${SMTP_HOST:-localhost}
       QUARKUS_MAILER_PORT: ${SMTP_PORT:-587}
       QUARKUS_MAILER_FROM: ${SMTP_FROM:-plenarly@localhost}

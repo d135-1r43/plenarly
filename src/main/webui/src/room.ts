@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const FINAL = new Set(['no-session', 'not-presenter']);
+const FINAL = new Set(['no-session', 'not-presenter', 'invited-only']);
 
 /** Keeps a socket to one session open. `hello` is sent again after every reconnect. */
 export function useRoom<View>(code: string | undefined, hello: object | null) {

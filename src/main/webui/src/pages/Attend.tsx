@@ -17,20 +17,47 @@ function whoAmI(code: string) {
   return id;
 }
 
+/**
+ * The key from a personal link. It moves from the address to this browser's storage, so that nobody passes it on by copying the
+ * address, and a reload still works.
+ */
+function ticketFor(code: string) {
+  const key = `plenarly.ticket.${code}`;
+  if (location.hash.length > 1) {
+    localStorage.setItem(key, location.hash.slice(1));
+    history.replaceState(history.state, '', location.pathname);
+  }
+  return localStorage.getItem(key) ?? undefined;
+}
+
 /** The phone in the audience. */
 export default function Attend() {
   const { code = '' } = useParams();
-  const { t: { attend: t }, n } = useLanguage();
-  const hello = useMemo(() => ({ t: 'join', participant: whoAmI(code) }), [code]);
+  const { t: { attend: t, slide }, n } = useLanguage();
+  const hello = useMemo(() => ({ t: 'join', participant: whoAmI(code), ticket: ticketFor(code) }), [code]);
   const { view, problem, dismiss, ended, online, send } = useRoom<AudienceView>(code, hello);
   const [tab, setTab] = useState<'slide' | 'questions'>('slide');
   useEffect(() => {
-    if (!problem) return;
+    if (!problem || problem.reason === 'invited-only') return;
     const id = setTimeout(dismiss, 6000);
     return () => clearTimeout(id);
   }, [problem, dismiss]);
+  // Another personal link opened in the same tab doesn't load the page again by itself
+  useEffect(() => {
+    const reload = () => { if (location.hash.length > 1) location.reload(); };
+    addEventListener('hashchange', reload);
+    return () => removeEventListener('hashchange', reload);
+  }, []);
   useEffect(() => { scrollTo(0, 0); }, [view?.slide?.id]);
 
+  if (problem?.reason === 'invited-only') {
+    return (
+      <div className="phone"><header><Logo /></header>
+        <main className="message"><h1>{t.invitedOnly}</h1><p>{t.invitedOnlyText}</p></main>
+        <LegalLinks />
+      </div>
+    );
+  }
   if (ended || problem?.reason === 'no-session') {
     return (
       <div className="phone"><header><Logo /></header>
@@ -51,6 +78,7 @@ export default function Attend() {
       <main>
         {!online && <p className="notice" role="alert">{t.offline}</p>}
         {problem && <p className="notice" role="alert">{t.problems[problem.reason] ?? t.problems.other}</p>}
+        {view.turnout && <p className="turnoutline">{t.present(view.turnout.people, view.turnout.invited)}{view.slide && view.slide.kind !== 'CONTENT' && <strong>{slide.turnout(view.turnout.answered, view.turnout.invited)}</strong>}</p>}
         {tab === 'questions' ? <Ask view={view} send={send} />
           : view.slide ? <Respond key={view.slide.id} slide={view.slide} mine={view.mine!} send={send} />
           : <div className="message"><h1>{t.waiting}</h1><p>{t.waitingText}</p></div>}

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError, asFan, blankSlide, complete, KINDS, signInAgain, randomId, type Kind, type Slide } from '../api';
 import { useLanguage } from '../i18n';
 import { Desk, Problem, useAttempt } from '../ui/Desk';
+import { OpenSession } from '../ui/Invite';
 import { EMPTY, SlideView } from '../ui/SlideView';
 
 interface Content { title: string; slides: Slide[] }
@@ -118,9 +119,8 @@ export default function Editor() {
     setChosen((slides[at + 1] ?? slides[at - 1])?.id ?? null);
     setSlides((all) => all.toSpliced(at, 1));
   };
-  const present = () => attempt(decks.failed.open, async () => {
-    if (await flush()) go(`/present/${(await api.open(Number(id))).id}`);
-  });
+  const [opening, setOpening] = useState(false);
+  const present = () => attempt(decks.failed.open, async () => { if (await flush()) setOpening(true); });
 
   return (
     <Desk bar={(
@@ -131,6 +131,7 @@ export default function Editor() {
         <button type="button" className="btn primary" disabled={!slides.length || unfinished > 0 || status === 'conflict'} title={unfinished ? decks.finishFirst : undefined} onClick={present}>{decks.present}</button>
       </div>
     )}>
+      {opening && <OpenSession onClose={() => setOpening(false)} onOpen={async (emails) => { if (await flush()) go(`/present/${(await api.open(Number(id), emails)).id}`); }} />}
       <div className="editor">
         <nav className="rail" aria-label={t.slides}>
           <ol>

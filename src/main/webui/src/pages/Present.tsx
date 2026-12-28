@@ -6,6 +6,7 @@ import { useLanguage } from '../i18n';
 import { useRoom } from '../room';
 import { Confirm } from '../ui/Desk';
 import { Hall } from '../ui/Hall';
+import { InviteMore } from '../ui/Invite';
 import { useShuffle } from '../ui/motion';
 import { SlideView } from '../ui/SlideView';
 
@@ -35,6 +36,7 @@ function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: Presen
   const { t: { present: t }, n } = useLanguage();
   const [asking, setAsking] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const idle = useIdle();
   const { index, total, slide } = view;
   // Quick key presses count from where the last one led, not from what the server has confirmed
@@ -49,7 +51,7 @@ function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: Presen
 
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || ending) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || ending || inviting) return;
       const on = e.target as HTMLElement;
       if (on.closest('input, textarea, select') && !['PageUp', 'PageDown'].includes(e.key)) return;
       if (on.closest('button, a') && [' ', 'Enter'].includes(e.key)) return;
@@ -64,23 +66,25 @@ function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: Presen
     };
     addEventListener('keydown', press);
     return () => removeEventListener('keydown', press);
-  }, [turn, reveal, ending]);
+  }, [turn, reveal, ending, inviting]);
 
   const address = desk.joinBase.replace(/^https?:\/\//, '');
   const open = view.questions.filter((q) => !q.answered).length;
   return (
-    <main className={`stage ${idle && !ending ? 'idle' : ''} ${asking ? 'asking' : ''}`}>
+    <main className={`stage ${idle && !ending && !inviting ? 'idle' : ''} ${asking ? 'asking' : ''}`}>
       <header className="stagehead">
         <span className="stagetitle">{view.title}</span>
-        {slide && <span className="joinline">{address}/join <strong>{spaced(view.code)}</strong></span>}
+        {slide && view.invited !== null && <span className="joinline">{t.invitedOnly} <strong>{t.present(view.people, view.invited)}</strong></span>}
+        {slide && view.invited === null && <span className="joinline">{address}/join <strong>{spaced(view.code)}</strong></span>}
       </header>
 
       <div className="stagebody">
         {slide
           ? <div className="screen" key={slide.id}><div className="screen-inner">
-              <SlideView slide={slide} results={view.results} answered={view.answered}
+              <SlideView slide={slide} results={view.results} answered={view.answered} invited={view.invited}
                 onHide={(what) => send('id' in what ? { t: 'hide-text', id: what.id } : { t: 'hide-word', slide: slide.id, text: what.word })} />
             </div></div>
+          : view.invited !== null ? <InvitedLobby view={view} invited={view.invited} onInvite={() => setInviting(true)} />
           : <Lobby view={view} address={address} url={`${desk.joinBase}/s/${view.code}`} />}
         {asking && <Questions view={view} send={send} onClose={() => setAsking(false)} />}
       </div>
@@ -94,11 +98,12 @@ function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: Presen
           : <button type="button" className="btn quiet icon" disabled={index >= total - 1} aria-label={t.next} title={t.next} onClick={() => turn(1)}><Arrow /></button>}
         {slide?.hideResults && slide.kind !== 'CONTENT' && <button type="button" className={`btn ${view.revealed ? 'quiet' : 'call'}`} onClick={reveal}>{view.revealed ? t.conceal : t.reveal}</button>}
         <span className="gap" />
-        <span className="position">{t.seated(view.people)}</span>
+        <span className="position">{view.invited === null ? t.seated(view.people) : t.present(view.people, view.invited)}</span>
         <button type="button" className="btn quiet" aria-expanded={asking} onClick={() => setAsking(!asking)}>{t.questions}{open > 0 && <b className="badge" key={open}>{n(open)}</b>}</button>
         <button type="button" className="btn quiet" onClick={fullscreen}>{t.fullscreen}</button>
         <button type="button" className="btn quiet" onClick={() => setEnding(true)}>{t.end}</button>
       </footer>
+      {inviting && <InviteMore session={desk.id} failed={view.mails?.failed ?? 0} onClose={() => setInviting(false)} />}
       {ending && <Confirm title={t.sure} text={t.sureText} action={t.confirm} onClose={() => setEnding(false)} onConfirm={() => send({ t: 'end' })} />}
     </main>
   );
@@ -116,6 +121,24 @@ function Lobby({ view, address, url }: { view: PresenterView; address: string; u
         <p className="bigcode" aria-label={`${t.code} ${view.code}`}>{spaced(view.code)}</p>
       </div>
       <Hall total={seats} groups={[{ name: 'taken', count: view.people }]} label={t.seated(view.people)}><span>{t.seated(view.people)}</span></Hall>
+    </div>
+  );
+}
+
+/** Without a code, because it would let nobody in. No addresses either: this is on the big screen. */
+function InvitedLobby({ view, invited, onInvite }: { view: PresenterView; invited: number; onInvite: () => void }) {
+  const { t: { present: t } } = useLanguage();
+  const { pending = 0, sent = 0, failed = 0 } = view.mails ?? {};
+  return (
+    <div className="lobby">
+      <div className="invite personal">
+        <h1>{t.invitedOnly}</h1>
+        <p>{t.personalLink}</p>
+        <p role="status">{pending > 0 ? t.sending(sent, invited) : t.sentAll(sent)}</p>
+        {failed > 0 && <p className="notice">{t.undelivered(failed)}</p>}
+        <button type="button" className="btn quiet" onClick={onInvite}>{failed > 0 ? t.checkMails : t.inviteMore}</button>
+      </div>
+      <Hall total={invited} groups={[{ name: 'taken', count: view.people }]} label={t.present(view.people, invited)}><span>{t.present(view.people, invited)}</span></Hall>
     </div>
   );
 }

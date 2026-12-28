@@ -47,6 +47,10 @@ public class LiveSession extends PanacheEntity {
     @Column(nullable = false)
     public boolean qaOpen;
 
+    /** How many people got a personal link. Null when the code is enough to take part. Later changes go through InvitationStore. */
+    @Column(updatable = false)
+    public Integer invited;
+
     @Column(nullable = false)
     public Instant startedAt;
 

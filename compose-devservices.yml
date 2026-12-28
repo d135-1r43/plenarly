@@ -17,6 +17,11 @@ services:
       interval: 2s
       retries: 30
 
+  # Catches the app's mails: http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.35.1
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
+
   # Admin console: http://localhost:8190/auth/admin (admin / admin)
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.4

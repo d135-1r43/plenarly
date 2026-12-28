@@ -15,17 +15,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Predicate;
 
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.websockets.next.BasicWebSocketConnector;
-import io.quarkus.websockets.next.WebSocketClientConnection;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 
@@ -35,40 +29,6 @@ class SessionFlowTest {
     @TestHTTPResource("/")
     URI base;
 
-    private class Client {
-        final BlockingQueue<JsonObject> inbox = new LinkedBlockingQueue<>();
-        final WebSocketClientConnection socket;
-
-        Client(String code, JsonObject hello) {
-            socket = BasicWebSocketConnector.create().baseUri(base).path("/ws/" + code)
-                    .onTextMessage((c, m) -> inbox.add(new JsonObject(m))).connectAndAwait();
-            send(hello);
-        }
-
-        void send(JsonObject m) {
-            socket.sendTextAndAwait(m.encode());
-        }
-
-        JsonObject await(Predicate<JsonObject> wanted) throws InterruptedException {
-            long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (System.nanoTime() < end) {
-                JsonObject m = inbox.poll(100, TimeUnit.MILLISECONDS);
-                if (m != null && wanted.test(m)) {
-                    return m;
-                }
-            }
-            throw new AssertionError("Expected message never came");
-        }
-
-        JsonObject on(String slide) throws InterruptedException {
-            return await(m -> m.getJsonObject("slide") != null && slide.equals(m.getJsonObject("slide").getString("id")));
-        }
-
-        void refused(String reason) throws InterruptedException {
-            assertEquals(reason, await(m -> "problem".equals(m.getString("t"))).getString("reason"));
-        }
-    }
-
     private static JsonObject msg(String t) {
         return new JsonObject().put("t", t);
     }
@@ -77,13 +37,13 @@ class SessionFlowTest {
         return msg("answer").put("slide", slide);
     }
 
-    private Client participant(String code) {
-        return new Client(code, msg("join").put("participant", UUID.randomUUID().toString()));
+    private LiveClient participant(String code) {
+        return new LiveClient(base, code, msg("join").put("participant", UUID.randomUUID().toString()));
     }
 
-    private Client presenter(JsonObject session) {
+    private LiveClient presenter(JsonObject session) {
         String key = as("alice").get("/api/sessions/" + session.getLong("id")).then().statusCode(200).extract().path("presenterKey");
-        return new Client(session.getString("code"), msg("present").put("key", key));
+        return new LiveClient(base, session.getString("code"), msg("present").put("key", key));
     }
 
     @Test
@@ -94,11 +54,11 @@ class SessionFlowTest {
         String code = session.getString("code");
         given().get("/api/rooms/" + code).then().body("exists", is(true));
 
-        Client stage = presenter(session);
+        LiveClient stage = presenter(session);
         assertEquals(-1, stage.await(m -> true).getInteger("index"));
-        Client ada = participant(code);
+        LiveClient ada = participant(code);
         String boId = UUID.randomUUID().toString();
-        Client bo = new Client(code, msg("join").put("participant", boId));
+        LiveClient bo = new LiveClient(base, code, msg("join").put("participant", boId));
         stage.await(m -> m.getInteger("people") == 2);
 
         stage.send(msg("go").put("index", 1));
@@ -145,7 +105,7 @@ class SessionFlowTest {
         stage.await(m -> m.getInteger("index") == 1);
         bo.socket.closeAndAwait();
         stage.await(m -> m.getInteger("people") == 1);
-        Client again = new Client(code, msg("join").put("participant", boId));
+        LiveClient again = new LiveClient(base, code, msg("join").put("participant", boId));
         assertEquals(new JsonArray().add(1), again.on("pick").getJsonObject("mine").getJsonArray("picks"));
 
         String path = "/api/sessions/" + session.getLong("id");
@@ -166,9 +126,9 @@ class SessionFlowTest {
     @Test
     void theAudienceAsksAndVotes() throws Exception {
         JsonObject session = Api.open("alice", deck("Q&A", slide("a", "CONTENT", "Hello")));
-        Client stage = presenter(session);
-        Client ada = participant(session.getString("code"));
-        Client bo = participant(session.getString("code"));
+        LiveClient stage = presenter(session);
+        LiveClient ada = participant(session.getString("code"));
+        LiveClient bo = participant(session.getString("code"));
         ada.send(msg("ask").put("text", "First?"));
         bo.await(m -> m.getJsonArray("questions").size() == 1);
         bo.send(msg("ask").put("text", "=1+1"));
@@ -199,21 +159,21 @@ class SessionFlowTest {
     void onlyThePresenterSteers() throws Exception {
         JsonObject session = Api.open("alice", deck("Mine", slide("a", "CONTENT", "Hello")));
         String code = session.getString("code");
-        new Client(code, msg("present").put("key", "guess")).refused("not-presenter");
-        Client eve = participant(code);
+        new LiveClient(base, code, msg("present").put("key", "guess")).refused("not-presenter");
+        LiveClient eve = participant(code);
         eve.await(m -> "audience".equals(m.getString("t")));
         eve.send(msg("go").put("index", 0));
         eve.refused("bad-message");
         eve.send(msg("end"));
         eve.refused("bad-message");
         given().get("/api/rooms/" + code).then().body("exists", is(true));
-        new Client("000000", msg("join").put("participant", UUID.randomUUID().toString())).refused("no-session");
+        new LiveClient(base, "000000", msg("join").put("participant", UUID.randomUUID().toString())).refused("no-session");
     }
 
     @Test
     void deletingARunningSessionSendsEverybodyHome() throws Exception {
         JsonObject session = Api.open("alice", deck("Gone", slide("a", "OPEN", "Hello?")));
-        Client ada = participant(session.getString("code"));
+        LiveClient ada = participant(session.getString("code"));
         ada.await(m -> "audience".equals(m.getString("t")));
         as("alice").delete("/api/sessions/" + session.getLong("id")).then().statusCode(204);
         ada.await(m -> "ended".equals(m.getString("t")));

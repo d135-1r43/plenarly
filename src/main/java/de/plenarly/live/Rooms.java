@@ -43,6 +43,9 @@ public class Rooms {
     @Inject
     SessionStore store;
 
+    @Inject
+    InvitationStore invitations;
+
     private final Map<String, Client> clients = new ConcurrentHashMap<>();
     private final Map<Long, Room> rooms = new ConcurrentHashMap<>();
     private ScheduledExecutorService timer;
@@ -96,10 +99,15 @@ public class Rooms {
 
     /** {@code results} are missing while they are hidden, so they can't show up on the big screen by accident. */
     record PresenterView(String t, String title, String code, int index, int total, Slide slide, boolean revealed, long answered,
-            Results results, int people, boolean qaOpen, List<Asking> questions) {
+            Results results, int people, Integer invited, InvitationStore.Mails mails, boolean qaOpen, List<Asking> questions) {
     }
 
-    record AudienceView(String t, String title, int index, int total, Slide slide, Mine mine, boolean qaOpen, List<Asking> questions) {
+    /** The turnout, for a session with invited people only: everybody can check the numbers. */
+    record Turnout(int invited, int people, long answered) {
+    }
+
+    record AudienceView(String t, String title, int index, int total, Slide slide, Mine mine, Turnout turnout, boolean qaOpen,
+            List<Asking> questions) {
     }
 
     @PostConstruct
@@ -140,10 +148,10 @@ public class Rooms {
             throw new Refused("no-session");
         }
         boolean presenter = "present".equals(m.t());
-        if (presenter ? !same(session.presenterKey, m.key()) : m.participant() == null || !PARTICIPANT.matcher(m.participant()).matches()) {
-            throw new Refused(presenter ? "not-presenter" : "bad-message");
+        if (presenter && !same(session.presenterKey, m.key())) {
+            throw new Refused("not-presenter");
         }
-        Client client = new Client(connection, session.id, presenter ? null : m.participant());
+        Client client = new Client(connection, session.id, presenter ? null : participant(session, m));
         clients.put(connection.id(), client);
         rooms.compute(session.id, (id, room) -> {
             Room r = room == null ? new Room() : room;
@@ -154,6 +162,20 @@ public class Rooms {
             left(connection);
         }
         touch(session.id);
+    }
+
+    private String participant(LiveSession session, ClientMessage m) {
+        if (session.invited != null) {
+            Ticket ticket = new Ticket(m.ticket());
+            if (m.ticket() == null || !invitations.admits(session.id, ticket)) {
+                throw new Refused("invited-only");
+            }
+            return ticket.participant();
+        }
+        if (m.participant() == null || !PARTICIPANT.matcher(m.participant()).matches()) {
+            throw new Refused("bad-message");
+        }
+        return m.participant();
     }
 
     private static boolean same(String key, String guess) {
@@ -229,8 +251,9 @@ public class Rooms {
                 }
                 int people = (int) all.stream().filter(c -> c.participant != null).map(c -> c.participant).distinct().count();
                 PresenterView presenter = presenterView(now, people);
+                Turnout turnout = presenter.invited() == null ? null : new Turnout(presenter.invited(), people, presenter.answered());
                 for (Client c : all) {
-                    send(c, c.participant == null ? presenter : audienceView(now, c.participant));
+                    send(c, c.participant == null ? presenter : audienceView(now, c.participant, turnout));
                 }
             } catch (RuntimeException e) {
                 LOG.errorf(e, "Could not refresh session %d", session);
@@ -244,14 +267,14 @@ public class Rooms {
         boolean visible = slide != null && s.resultsVisible(slide);
         Results results = slide == null ? null : Results.of(slide, now.answers());
         return new PresenterView("presenter", s.title, s.code, s.slideIndex, s.slides.size(), slide, visible,
-                results == null ? 0 : results.people(), visible ? results : null, people, s.qaOpen, questions(now, null));
+                results == null ? 0 : results.people(), visible ? results : null, people, s.invited, now.mails(), s.qaOpen, questions(now, null));
     }
 
-    private static AudienceView audienceView(Snapshot now, String participant) {
+    private static AudienceView audienceView(Snapshot now, String participant, Turnout turnout) {
         LiveSession s = now.session();
         Slide slide = s.slide();
         return new AudienceView("audience", s.title, s.slideIndex, s.slides.size(), slide, slide == null ? null : mine(now, slide, participant),
-                s.qaOpen, questions(now, participant));
+                turnout, s.qaOpen, questions(now, participant));
     }
 
     private static Mine mine(Snapshot now, Slide slide, String participant) {

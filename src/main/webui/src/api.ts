@@ -16,20 +16,24 @@ export interface Question { id: number; text: string; votes: number; answered: b
 
 export interface PresenterView {
   t: 'presenter'; title: string; code: string; index: number; total: number; slide: Slide | null; revealed: boolean;
-  answered: number; results: Results | null; people: number; qaOpen: boolean; questions: Question[];
+  answered: number; results: Results | null; people: number;
+  /** Null when the code is enough to take part. */
+  invited: number | null; mails: { pending: number; sent: number; failed: number } | null; qaOpen: boolean; questions: Question[];
 }
 export interface AudienceView {
   t: 'audience'; title: string; index: number; total: number; slide: Slide | null;
-  mine: { picks: number[]; ratings: (number | null)[]; texts: string[] } | null; qaOpen: boolean; questions: Question[];
+  mine: { picks: number[]; ratings: (number | null)[]; texts: string[] } | null;
+  /** Only with invited people. */
+  turnout: { invited: number; people: number; answered: number } | null; qaOpen: boolean; questions: Question[];
 }
 
 export interface DeckSummary { id: number; title: string; slideCount: number; ready: boolean; updatedAt: string }
 export interface Draft { title: string; slides: Slide[]; version?: number }
 export interface Deck extends Required<Draft> { id: number; updatedAt: string }
-export interface SessionSummary { id: number; title: string; code: string; running: boolean; startedAt: string; endedAt: string | null; people: number }
+export interface SessionSummary { id: number; title: string; code: string; running: boolean; startedAt: string; endedAt: string | null; people: number; invited: number | null }
 export interface PresenterDesk { id: number; title: string; code: string; presenterKey: string; running: boolean; joinBase: string }
 export interface Report {
-  id: number; title: string; running: boolean; startedAt: string; endedAt: string | null; people: number;
+  id: number; title: string; running: boolean; startedAt: string; endedAt: string | null; people: number; invited: number | null;
   slides: { slide: Slide; results: Results }[]; questions: { text: string; votes: number; state: 'OPEN' | 'ANSWERED' | 'HIDDEN' }[];
 }
 
@@ -90,7 +94,12 @@ export const api = {
   copyDeck: (id: number) => call<Deck>('POST', `/decks/${id}/copy`),
   deleteDeck: (id: number) => call<void>('DELETE', `/decks/${id}`),
   upload: (file: Blob) => call<{ id: string }>('POST', '/images', file),
-  open: (deckId: number) => call<{ id: number; code: string }>('POST', '/sessions', { deckId }),
+  /** With `emails` only these people can take part; each gets a personal link. */
+  open: (deckId: number, emails?: string[]) => call<{ id: number; code: string }>('POST', '/sessions', { deckId, emails }),
+  allowance: () => call<{ available: boolean; left: number }>('GET', '/sessions/invitations'),
+  undelivered: (id: number) => call<{ failed: string[] }>('GET', `/sessions/${id}/invitations`),
+  invite: (id: number, emails: string[]) => call<void>('POST', `/sessions/${id}/invitations`, { emails }),
+  retryInvitations: (id: number) => call<void>('POST', `/sessions/${id}/invitations/retry`),
   sessions: () => call<SessionSummary[]>('GET', '/sessions'),
   session: (id: string) => call<PresenterDesk>('GET', `/sessions/${id}`),
   report: (id: string) => call<Report>('GET', `/sessions/${id}/results`),

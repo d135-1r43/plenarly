@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, blankSlide, type DeckSummary } from '../api';
 import { useLanguage } from '../i18n';
 import { Confirm, Desk, Problem, remember, useAttempt } from '../ui/Desk';
+import { OpenSession } from '../ui/Invite';
 
 export default function Decks() {
   const go = useNavigate();
@@ -10,6 +11,7 @@ export default function Decks() {
   const { problem, attempt } = useAttempt();
   const [decks, setDecks] = useState<DeckSummary[] | null>(null);
   const [doomed, setDoomed] = useState<DeckSummary | null>(null);
+  const [opening, setOpening] = useState<DeckSummary | null>(null);
   const load = async () => setDecks(await api.decks());
   useEffect(() => { attempt(t.failed.load, async () => { await load(); remember(true); }); }, []);
 
@@ -45,7 +47,7 @@ export default function Decks() {
                       <button type="button" className="btn" aria-label={`${t.duplicate}: ${title}`} onClick={() => attempt(t.failed.duplicate, async () => { await api.copyDeck(d.id); await load(); })}>{t.duplicate}</button>
                       <button type="button" className="btn" aria-label={`${t.remove}: ${title}`} onClick={() => setDoomed(d)}>{t.remove}</button>
                       <button type="button" className="btn primary" disabled={!d.ready} title={d.ready ? undefined : t.finishFirst} aria-label={`${t.present}: ${title}`}
-                        onClick={() => attempt(t.failed.open, async () => go(`/present/${(await api.open(d.id)).id}`))}>{t.present}</button>
+                        onClick={() => setOpening(d)}>{t.present}</button>
                     </td>
                   </tr>
                 );
@@ -54,6 +56,7 @@ export default function Decks() {
           </table>
         )}
       </div>
+      {opening && <OpenSession onClose={() => setOpening(null)} onOpen={async (emails) => go(`/present/${(await api.open(opening.id, emails)).id}`)} />}
       {doomed && (
         <Confirm title={t.sure(doomed.title || t.untitled)} text={t.sureText} action={t.remove} onClose={() => setDoomed(null)}
           onConfirm={() => attempt(t.failed.remove, async () => { await api.deleteDeck(doomed.id); await load(); })} />

@@ -1,5 +1,7 @@
 package de.plenarly.account;
 
+import org.eclipse.microprofile.jwt.JsonWebToken;
+
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
@@ -16,5 +18,11 @@ public class CurrentUser {
             throw new IllegalStateException("Only for endpoints that require signing in");
         }
         return identity.getPrincipal().getName();
+    }
+
+    /** What other people see. */
+    public String name() {
+        String name = identity.getPrincipal() instanceof JsonWebToken token ? token.getClaim("preferred_username") : null;
+        return name == null ? identity.getPrincipal().getName() : name;
     }
 }

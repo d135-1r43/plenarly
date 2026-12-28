@@ -79,6 +79,7 @@ const German = ({ of: o }: { of: Operator }) => (
 
     <h2>Wenn Sie an einer Sitzung teilnehmen</h2>
     <p>Wir speichern Ihre Antworten, Ihre Fragen und welche Fragen Sie unterstützen, jeweils mit einer Zufallskennung. Bei Antworten und Fragen kommt der Zeitpunkt dazu. Ihr Browser erzeugt die Kennung für jede Sitzung neu. Sie sorgt dafür, dass ein Neuladen nicht doppelt zählt. Ihre IP-Adresse speichern wir nicht zu Ihren Antworten.</p>
+    <p>Manche Sitzungen sind nur für Eingeladene. Dann gibt uns die vortragende Person Ihre E-Mail-Adresse, und wir schicken Ihnen einen persönlichen Link{o.mail ? ' über unseren Mail-Dienstleister' : ''}. Die Zufallskennung entsteht aus diesem Link. Adressen und Antworten speichern wir getrennt und ohne Verbindung, den Link selbst speichern wir nicht. Endet die Sitzung, löschen wir die Adressen, es bleibt nur die Zahl der Eingeladenen. Nehmen nur sehr wenige Menschen teil, lässt sich eine Antwort trotzdem manchmal erraten.</p>
     <p>Freie Texte und Fragen können auf der Leinwand erscheinen. Schreiben Sie dort nichts Persönliches hinein, das der Saal nicht lesen soll. Die Ergebnisse sieht die vortragende Person, auch nach der Sitzung und als Export.</p>
     <p>Führt eine Firma, eine Schule oder eine andere Organisation die Sitzung durch, ist in der Regel sie für die Inhalte verantwortlich, und wir verarbeiten sie in ihrem Auftrag. Im Übrigen ist die Rechtsgrundlage unser berechtigtes Interesse, die von Ihnen gewünschte Teilnahme zu ermöglichen (Art. 6 Abs. 1 Buchst. f DSGVO).</p>
 
@@ -98,7 +99,7 @@ const German = ({ of: o }: { of: Operator }) => (
     <div className="scroller"><table>
       <thead><tr><th>Eintrag</th><th>Wofür</th><th>Wie lange</th></tr></thead>
       <tbody>
-        <tr><td>Kennung je Sitzung</td><td>Ein Neuladen zählt nicht doppelt</td><td>Bis Sie die Browserdaten löschen</td></tr>
+        <tr><td>Kennung je Sitzung, bei Einladungen Ihr persönlicher Schlüssel</td><td>Ein Neuladen zählt nicht doppelt</td><td>Bis Sie die Browserdaten löschen</td></tr>
         <tr><td>Gewählte Sprache</td><td>Nur wenn Sie eine Sprache auswählen</td><td>Bis Sie zur Sprache Ihres Browsers zurückwechseln oder die Browserdaten löschen</td></tr>
         <tr><td>„Angemeldet“</td><td>Die Startseite zeigt den passenden Knopf</td><td>Bis Sie sich abmelden</td></tr>
         <tr><td>Letzte Seite</td><td>Nach erneuter Anmeldung geht es dort weiter</td><td>Bis zur Anmeldung oder bis der Tab geschlossen wird</td></tr>
@@ -150,6 +151,7 @@ const English = ({ of: o }: { of: Operator }) => (
 
     <h2>When you take part in a session</h2>
     <p>We store your answers, your questions and which questions you support, each with a random identifier. Answers and questions also carry the time. Your browser makes up a new identifier for every session. It keeps a reload from counting twice. We do not store your IP address with your answers.</p>
+    <p>Some sessions are for invited people only. The presenter then gives us your email address, and we send you a personal link{o.mail ? ' through our mail provider' : ''}. The random identifier comes from this link. We store addresses and answers apart, with no connection between them, and we do not store the link itself. When the session ends we delete the addresses; only the number of invited people remains. If very few people take part, an answer can still sometimes be guessed.</p>
     <p>Free texts and questions can appear on the big screen. Do not write anything personal there that the room should not read. The presenter sees the results, also after the session and as an export.</p>
     <p>If a company, a school or another organisation holds the session, it is usually responsible for the content, and we process it on its behalf. Otherwise the legal basis is our legitimate interest in enabling the participation you asked for (Art. 6(1)(f) GDPR).</p>
 
@@ -169,7 +171,7 @@ const English = ({ of: o }: { of: Operator }) => (
     <div className="scroller"><table>
       <thead><tr><th>Entry</th><th>What for</th><th>How long</th></tr></thead>
       <tbody>
-        <tr><td>Identifier per session</td><td>A reload does not count twice</td><td>Until you clear the browser's data</td></tr>
+        <tr><td>Identifier per session, with invitations your personal key</td><td>A reload does not count twice</td><td>Until you clear the browser's data</td></tr>
         <tr><td>Chosen language</td><td>Only if you pick a language</td><td>Until you switch back to your browser's language or clear the browser's data</td></tr>
         <tr><td>“Logged in”</td><td>The home page shows the right button</td><td>Until you log out</td></tr>
         <tr><td>Last page</td><td>You continue there after logging in again</td><td>Until you log in or close the tab</td></tr>

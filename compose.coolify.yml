@@ -46,8 +46,9 @@ services:
       PLENARLY_LEGAL_MAIL_IN_USA: "true"
       # Coolify's Traefik logs every request with its IP address
       PLENARLY_LEGAL_ACCESS_LOG: "true"
-      # The contact form uses the same mail server as Keycloak, always with STARTTLS
+      # The contact form and invitations use the same mail server as Keycloak, always with STARTTLS
       PLENARLY_LEGAL_CONTACT_FORM: "true"
+      PLENARLY_INVITATIONS_ENABLED: "true"
       QUARKUS_MAILER_HOST: smtp.resend.com
       QUARKUS_MAILER_PORT: "587"
       QUARKUS_MAILER_FROM: noreply@plenarly.de

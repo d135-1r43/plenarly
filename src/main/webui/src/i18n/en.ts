@@ -18,6 +18,7 @@ export const en = {
     OPEN: { name: 'Open question', about: 'Answers in people’s own words' },
   } satisfies Record<Kind, { name: string; about: string }>,
   slide: {
+    turnout: (n: number, of: number) => `${n} of ${of} have answered`,
     untitled: 'Untitled slide', option: (n: number) => `Option ${n}`, votes: (n: number) => (n === 1 ? '1 vote' : `${n} votes`),
     answers: (n: number) => (n === 1 ? '1 answer' : `${n} answers`), hidden: 'Results are hidden for now', noWords: 'Words appear here as they come in',
     noTexts: 'Answers appear here as they come in', deviation: (x: string) => `Standard deviation ± ${x}`, average: (x: string) => `${x} on average`, step: (step: number, n: string) => `${step}: ${n}`,
@@ -50,6 +51,7 @@ export const en = {
       'Participants give no name and no email address. Their browser makes up a random number, so that a reload doesn’t count twice.',
       'Only the presenter’s account can open the results. Exports number people from 1 upwards.',
       'Deleting a session deletes its answers, questions and votes.',
+      'With invitations, email addresses and answers are stored apart. Nobody can look up who answered what.',
     ],
     finale: 'Your next meeting has something to say.',
   },
@@ -73,6 +75,13 @@ export const en = {
     sure: (title: string) => `Delete “${title}”?`, sureText: 'The slides can’t be restored. Results of past sessions stay.',
     failed: { load: 'Your presentations could not be loaded.', create: 'The presentation could not be created.', duplicate: 'The presentation could not be duplicated.', remove: 'The presentation could not be deleted.', open: 'The session could not be started.' },
   },
+  invite: {
+    who: 'Who can take part?', everybody: 'Everybody with the code', everybodyText: 'The big screen shows a QR code and six digits.', only: 'Invited people only', onlyText: 'Everybody gets a personal link by email. One vote each, and the answers stay anonymous.',
+    unavailable: 'Not available, because this installation sends no emails.', addresses: 'Email addresses', example: 'anna@example.com\nBen Miller <ben@example.com>\n…', hint: 'Just paste them: from Excel, Outlook or any list. Separators don’t matter.',
+    recognised: (n: number) => (n === 1 ? '1 address recognised' : `${n} addresses recognised`), doubles: (n: number) => (n === 1 ? '1 duplicate left out' : `${n} duplicates left out`), unclear: (n: number) => (n === 1 ? 'Not recognised and not invited:' : `${n} entries not recognised and not invited:`),
+    tooMany: (left: number) => `You can send ${left} more invitations today.`, submit: (n: number) => (n === 0 ? 'Invite' : n === 1 ? 'Invite 1 person' : `Invite ${n} people`),
+    more: 'Invite more people', moreText: 'Whoever is already invited gets no second email. The total goes up for everybody to see.', undelivered: (n: number): string => (n === 1 ? 'This email could not be sent:' : 'These emails could not be sent:'), retry: 'Try again', failed: 'The invitations could not be sent.',
+  },
   editor: {
     title: 'Presentation title', slides: 'Slides', add: 'Add slide', preview: 'Preview', settings: 'Slide settings', heading: 'Title', question: 'Question', text: 'Text', more: 'Explanation (optional)',
     image: 'Image', addImage: 'Choose image', removeImage: 'Remove image', uploading: 'Uploading…', tooBig: 'The image is larger than 5 MB. Choose a smaller one.',
@@ -86,6 +95,7 @@ export const en = {
     unfinished: (n: number) => (n === 1 ? '1 slide is unfinished' : `${n} slides are unfinished`), missing: 'Unfinished', gone: 'This presentation doesn’t exist, or it belongs to another account.', back: 'To your presentations',
   },
   present: {
+    invitedOnly: 'Invited people only', personalLink: 'Open the link in your email.', present: (n: number, of: number) => `${n} of ${of} here`, sending: (n: number, of: number) => `Sending emails: ${n} of ${of}`, sentAll: (n: number) => (n === 1 ? '1 email sent' : `${n} emails sent`), undelivered: (n: number) => (n === 1 ? '1 email could not be sent' : `${n} emails could not be sent`), inviteMore: 'Invite more people', checkMails: 'Check emails',
     joinAt: 'Join at', code: 'Code', qr: 'QR code to join', seated: (n: number) => (n === 0 ? 'Nobody is here yet' : `${people(n)} here`),
     start: 'Start', previous: 'Previous slide', next: 'Next slide', lobby: 'Join page', reveal: 'Reveal results', conceal: 'Hide results', questions: 'Questions', fullscreen: 'Full screen',
     end: 'End session', sure: 'End this session?', sureText: 'Phones disconnect and the code stops working. The results are saved.', confirm: 'End session',
@@ -94,6 +104,7 @@ export const en = {
     keys: 'Keys: arrows to move, R reveal, Q questions, F full screen', gone: 'This session doesn’t exist, or it belongs to another account.', back: 'To your sessions',
   },
   attend: {
+    present: (n: number, of: number) => `${n} of ${of} here`, invitedOnly: 'Only for invited people', invitedOnlyText: 'Open the personal link from your invitation email. The code alone is not enough for this session.',
     waiting: 'You’re in', waitingText: 'The first slide appears here when the presenter starts.', look: 'Look at the big screen.', slide: 'Slide', questions: 'Questions',
     pickOne: 'Pick one', pickMany: 'Pick any number', send: 'Send', change: 'Change answer', sent: 'Your answer has been sent. You can still change it.', sentText: 'Sent',
     word: 'Your word', wordsLeft: (n: number) => (n === 1 ? '1 word left' : `${n} words left`), wordsDone: 'You’ve sent all your words.',
@@ -107,11 +118,12 @@ export const en = {
     } as Record<string, string>,
   },
   sessions: {
+    of: (n: number, of: number) => `${n} of ${of}`,
     none: 'No sessions yet', noneText: 'When you present, the results are kept here.', toDecks: 'To your presentations', name: 'Presentation', started: 'Started', people: 'Took part', running: 'Running',
     results: 'Results', resume: 'Continue presenting', remove: 'Delete', sure: (title: string) => `Delete “${title}”?`, sureText: 'All answers, questions and votes of this session will be deleted for good.',
     failed: { load: 'Your sessions could not be loaded.', remove: 'The session could not be deleted.' },
   },
-  report: { csv: 'Download CSV', questions: 'Audience questions', noQuestions: 'Nobody asked a question.', answered: 'Answered', hidden: 'Hidden', slide: (n: number) => `Slide ${n}`, tookPart: (n: number) => `${people(n)} took part`, gone: 'These results don’t exist, or they belong to another account.' },
+  report: { turnout: (n: number, of: number) => `${n} of ${of} invited people took part`, csv: 'Download CSV', questions: 'Audience questions', noQuestions: 'Nobody asked a question.', answered: 'Answered', hidden: 'Hidden', slide: (n: number) => `Slide ${n}`, tookPart: (n: number) => `${people(n)} took part`, gone: 'These results don’t exist, or they belong to another account.' },
 };
 
 export type Texts = typeof en;

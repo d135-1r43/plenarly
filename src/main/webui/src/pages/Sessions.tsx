@@ -28,7 +28,7 @@ export default function Sessions() {
                 <tr key={s.id}>
                   <td><Link to={`/sessions/${s.id}`}>{s.title}</Link>{s.running && <span className="tag on">{t.running}</span>}</td>
                   <td data-label={t.started}>{when(s.startedAt)}</td>
-                  <td data-label={t.people}>{n(s.people)}</td>
+                  <td data-label={t.people}>{s.invited === null ? n(s.people) : t.of(s.people, s.invited)}</td>
                   <td className="rowactions">
                     <button type="button" className="btn" aria-label={`${t.remove}: ${s.title}`} onClick={() => setDoomed(s)}>{t.remove}</button>
                     {s.running
