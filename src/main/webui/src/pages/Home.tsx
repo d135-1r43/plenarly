@@ -5,6 +5,7 @@ import { useLanguage, type Texts } from '../i18n';
 import { Logo, wasSignedIn } from '../ui/Desk';
 import { Hall } from '../ui/Hall';
 import { LanguageSelect } from '../ui/LanguageSelect';
+import { LegalLinks } from '../ui/LegalLinks';
 import { useRolling } from '../ui/motion';
 import { EMPTY, SlideView } from '../ui/SlideView';
 
@@ -76,10 +77,11 @@ export default function Home() {
         <ul className="facts">{t.privacyText.map((text) => <li key={text}>{text}</li>)}</ul>
       </section>
 
-      <footer className="finale">
+      <section className="finale">
         <h2>{t.finale}</h2>
         {start}
-      </footer>
+        <LegalLinks />
+      </section>
     </div>
   );
 }

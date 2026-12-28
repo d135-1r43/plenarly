@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom';
 import { api, ApiError, signInAgain, LOGOUT } from '../api';
 import { useLanguage } from '../i18n';
 import { LanguageSelect } from './LanguageSelect';
+import { LegalLinks } from './LegalLinks';
 
 export const Logo = () => (
   <span className="logo">
@@ -23,6 +24,7 @@ export function Desk({ bar, children }: { bar?: ReactNode; children: ReactNode }
         {bar ?? <MainBar />}
       </header>
       <main>{children}</main>
+      {!bar && <LegalLinks />}
     </div>
   );
 }

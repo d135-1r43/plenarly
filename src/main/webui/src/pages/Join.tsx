@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useLanguage } from '../i18n';
 import { Logo } from '../ui/Desk';
 import { LanguageSelect } from '../ui/LanguageSelect';
+import { LegalLinks } from '../ui/LegalLinks';
 
 /** For everybody who can't scan the code. */
 export default function Join() {
@@ -35,6 +36,7 @@ export default function Join() {
           <button className="btn primary big" disabled={code.length < 6}>{t.submit}</button>
         </form>
       </main>
+      <LegalLinks />
     </div>
   );
 }

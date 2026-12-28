@@ -44,3 +44,4 @@ a, .pf-v5-c-button.pf-m-link { color: var(--plum); font-weight: 560; text-decora
 .pf-v5-c-alert { padding: .75rem 1rem; border: 0; border-left: 4px solid #a3123a; background: #fbe9ee; box-shadow: none; }
 .pf-v5-c-alert__title, .pf-v5-c-alert__icon { color: #5f0d24; font-weight: 500; }
 .pf-v5-c-helper-text__item-text.pf-m-error { color: #a3123a; font-weight: 560; }
+.legallinks { display: flex; gap: 1.5rem; margin: 0; padding: 0 1.75rem 1.5rem; font-size: 1rem; }

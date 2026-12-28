@@ -414,6 +414,26 @@ td:last-child { padding-right: 0; }
 .joinform input { width: 100%; padding: .4rem 1rem; border: 1px solid var(--edge); border-radius: 6px; font-size: 2.75rem; font-weight: 640; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
 .joinform input::placeholder { color: #bdbacb; }
 
+/* --- Legal pages --- */
+.legallinks { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; padding: 1rem 1.5rem 1.5rem; font-size: .9375rem; }
+.finale .legallinks { flex-basis: 100%; padding: 0; }
+.phone .legallinks { justify-content: center; }
+.paper { --gutter: clamp(1.25rem, 5vw, 5rem); }
+.paper > .sitenav { background: var(--grain) 0 0 / 220px, var(--sunrise), var(--hall); background-blend-mode: soft-light, normal; }
+.paper main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.5rem 2rem; }
+.paper .legallinks { max-width: 46rem; margin: 0 auto; padding-bottom: 3rem; }
+.paper h1 { font-size: 2.5rem; font-variation-settings: var(--wide); overflow-wrap: anywhere; hyphens: manual; }
+.paper h2 { margin: 2.25rem 0 .6rem; font-size: 1.375rem; }
+.paper p, .paper ul { margin: 0 0 .9rem; }
+.paper ul { padding-left: 1.2em; list-style: disc; }
+.paper li { margin-bottom: .35rem; }
+.paper address { margin-bottom: .9rem; font-style: normal; }
+.paper address span { display: block; }
+.paper td { vertical-align: top; }
+.contactform { display: grid; gap: 1.1rem; justify-items: start; max-width: 32rem; }
+.contactform .field { width: 100%; }
+.trap { position: absolute; left: -100vw; }
+
 /* --- Small movements. Each one answers something: a person arrives, a vote counts, a button gives way --- */
 @media (prefers-reduced-motion: no-preference) {
   .btn, .choice, .scale label, .ballot button, .picker button, .tabs button, .thumb .screen, .deskbar nav a, input, textarea { transition: background-color .18s, border-color .18s, box-shadow .18s, color .18s, transform .18s var(--glide); }

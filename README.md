@@ -58,11 +58,15 @@ Quarkus serves the API, the WebSocket and the React app (through Quinoa) from on
 | --- | --- |
 | `/api/decks`, `/api/images`, `/api/sessions` | The signed-in presenter. `GET /api/images/{id}` is public |
 | `/api/rooms/{code}` | Whether a session is running |
+| `/api/legal` | Who runs this installation |
+| `/api/contact` | The contact form of the legal notice: at most 5 messages an hour per IP address, 60 in total |
 | `/ws/{code}` | The live session, see `RoomSocket` and `ClientMessage` |
 
 Guides: [WebSockets Next](https://quarkus.io/guides/websockets-next-reference),
 [Hibernate with Panache](https://quarkus.io/guides/hibernate-orm-panache),
 [OpenID Connect](https://quarkus.io/guides/security-oidc-code-flow-authentication),
+[Mailer](https://quarkus.io/guides/mailer-reference),
+[Bucket4j](https://docs.quarkiverse.io/quarkus-bucket4j/dev/),
 [Quinoa](https://docs.quarkiverse.io/quarkus-quinoa/dev/)
 
 ## Deploy
@@ -81,6 +85,8 @@ That starts Caddy (automatic HTTPS), the app, Keycloak and Postgres. Only Caddy 
   `PLENARLY_VERSION=local`, `PUBLIC_URL=http://localhost:8088` and `HTTP_PORT=8088`.
 - **Mail:** without it, anyone can register with an address that isn't theirs, and nobody can reset a password. For a
   public site set `MAIL_ENABLED=true` and the `SMTP_*` values before the first start.
+- **Legal notice and privacy policy:** `/impressum` and `/datenschutz` show the `LEGAL_*` values from `.env`. The privacy policy
+  describes what this code does; adapt `pages/Legal.tsx` if you change that or add access logs, analytics or other services.
 - **Admin console:** only reachable from the server itself. Open a tunnel with
   `ssh -L 8190:localhost:8190 your-server`, then go to <http://localhost:8190/auth/admin>, user `admin`.
 - **Later changes:** `PUBLIC_URL`, `OIDC_CLIENT_SECRET` and the mail settings are copied into Keycloak when it first

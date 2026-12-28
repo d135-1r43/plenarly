@@ -33,6 +33,9 @@ export interface Report {
   slides: { slide: Slide; results: Results }[]; questions: { text: string; votes: number; state: 'OPEN' | 'ANSWERED' | 'HIDDEN' }[];
 }
 
+/** Who runs this installation; see LegalConfig on the server. */
+export type Operator = Record<'name' | 'address' | 'email' | 'phone' | 'representative' | 'register' | 'vatId' | 'dataProtectionOfficer' | 'hosting' | 'mail', string | null> & { mailInUsa: boolean; contactForm: boolean };
+
 /** Keycloak shows its pages in the language chosen here. */
 export const loginUrl = () => `/api/auth/login?ui_locales=${language()}`;
 export const registerUrl = () => `${loginUrl()}&prompt=create`;
@@ -75,6 +78,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const api = {
   me: () => call<{ username: string }>('GET', '/me'),
+  operator: () => call<Operator>('GET', '/legal'),
+  contact: (message: { email: string; text: string; website: string }) => call<void>('POST', '/contact', message),
   decks: () => call<DeckSummary[]>('GET', '/decks'),
   deck: (id: string) => call<Deck>('GET', `/decks/${id}`),
   createDeck: (draft: Draft) => call<Deck>('POST', '/decks', draft),

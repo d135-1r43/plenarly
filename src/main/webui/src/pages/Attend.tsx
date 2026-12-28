@@ -4,6 +4,7 @@ import { imageUrl, randomId, STEPS, type AudienceView, type Slide } from '../api
 import { useLanguage } from '../i18n';
 import { useRoom } from '../room';
 import { Logo } from '../ui/Desk';
+import { LegalLinks } from '../ui/LegalLinks';
 import { useShuffle } from '../ui/motion';
 
 type Send = (m: object) => boolean;
@@ -38,6 +39,7 @@ export default function Attend() {
           <p>{ended ? t.endedText : t.noSessionText}</p>
           {!ended && <Link className="btn primary" to="/join">{t.other}</Link>}
         </main>
+        <LegalLinks />
       </div>
     );
   }
@@ -53,6 +55,7 @@ export default function Attend() {
           : view.slide ? <Respond key={view.slide.id} slide={view.slide} mine={view.mine!} send={send} />
           : <div className="message"><h1>{t.waiting}</h1><p>{t.waitingText}</p></div>}
       </main>
+      <LegalLinks />
       <nav className="tabs">
         <button type="button" aria-pressed={tab === 'slide'} onClick={() => setTab('slide')}>{t.slide}</button>
         <button type="button" aria-pressed={tab === 'questions'} onClick={() => setTab('questions')}>{t.questions}{view.questions.length > 0 && <b className="badge" key={view.questions.length}>{n(view.questions.length)}</b>}</button>

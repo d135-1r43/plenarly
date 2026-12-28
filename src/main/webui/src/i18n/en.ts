@@ -53,6 +53,14 @@ export const en = {
     ],
     finale: 'Your next meeting has something to say.',
   },
+  legal: {
+    imprint: 'Legal notice', privacy: 'Privacy policy', provider: 'Provider', representative: 'Represented by', contact: 'Contact', email: 'Email', phone: 'Phone',
+    register: 'Register entry', vatId: 'VAT ID', asOf: 'As of', missing: 'The operator of this installation has not entered their details yet.',
+  },
+  contact: {
+    title: 'Write to us', email: 'Your email address', text: 'Your message', submit: 'Send message', sending: 'Sending …', sent: (x: string) => `Your message has been sent. We will reply to ${x}.`,
+    many: 'Too many messages have been sent from your connection. Try again in an hour or write us an email.', failed: 'The message could not be sent. Try again or write us an email.',
+  },
   join: { title: 'Join a session', code: 'Code on the big screen', submit: 'Join', unknown: 'No session is running with this code. Compare it with the big screen.' },
   decks: {
     create: 'New presentation', none: 'No presentations yet', noneText: 'Start with a poll or a few words of welcome. You can present as soon as the first slide is finished.',
