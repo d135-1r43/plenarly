@@ -13,14 +13,16 @@ export const en = {
   kinds: {
     CONTENT: { name: 'Content', about: 'Title, text and an image' },
     CHOICE: { name: 'Poll', about: 'People pick from up to eight options' },
+    ELECTION: { name: 'Election', about: 'Several votes, to pile up or spread over lists' },
     WORDS: { name: 'Word cloud', about: 'Up to three words per person' },
     SCALE: { name: 'Rating', about: 'Statements rated from 1 to 5' },
     OPEN: { name: 'Open question', about: 'Answers in people’s own words' },
   } satisfies Record<Kind, { name: string; about: string }>,
   slide: {
+    ballots: (n: number, of?: number | null): string => (of != null ? `${n}/${of} ballots` : n === 1 ? '1 ballot' : `${n} ballots`),
     turnout: (n: number, of: number) => `${n} of ${of} have answered`,
-    untitled: 'Untitled slide', option: (n: number) => `Option ${n}`, votes: (n: number) => (n === 1 ? '1 vote' : `${n} votes`),
-    answers: (n: number) => (n === 1 ? '1 answer' : `${n} answers`), hidden: 'Results are hidden for now', noWords: 'Words appear here as they come in',
+    untitled: 'Untitled slide', option: (n: number) => `Option ${n}`, votes: (n: number, of?: number | null): string => (of != null ? `${n}/${of} votes` : n === 1 ? '1 vote' : `${n} votes`),
+    answers: (n: number, of?: number | null): string => (of != null ? `${n}/${of} answers` : n === 1 ? '1 answer' : `${n} answers`), hidden: 'Results are hidden for now', noWords: 'Words appear here as they come in',
     noTexts: 'Answers appear here as they come in', deviation: (x: string) => `Standard deviation ± ${x}`, average: (x: string) => `${x} on average`, step: (step: number, n: string) => `${step}: ${n}`,
     remove: (text: string) => `Hide “${text}”`,
   },
@@ -35,7 +37,8 @@ export const en = {
       welcome: ['Works council assembly', 'Agenda, news from the sites, and your questions.'], poll: ['Which topic comes first?', 'New shift plan', 'Renovation of building C', 'Training budget'],
       words: ['What makes a good meeting?', 'Preparation', 'An agenda', 'Honesty', 'Breaks', 'Decisions', 'Humour', 'Punctuality', 'Listening'],
       rating: ['How do you see the new office?', 'I can concentrate', 'I meet the right people', 'The way here is worth it'], low: 'Disagree', high: 'Agree',
-      open: ['What should we stop doing?', 'Meetings without an agenda', 'Sending the same report to three departments', 'Deciding things after 5 pm'],
+      election: ['Who should be on the board?', 'Anna Berger', 'Ben Huber', 'Cem Yilmaz', 'Dora Lang'],
+    open: ['What should we stop doing?', 'Meetings without an agenda', 'Sending the same report to three departments', 'Deciding things after 5 pm'],
     },
     how: 'How a session runs',
     steps: [
@@ -82,6 +85,16 @@ export const en = {
     tooMany: (left: number) => `You can send ${left} more invitations today.`, submit: (n: number) => (n === 0 ? 'Invite' : n === 1 ? 'Invite 1 person' : `Invite ${n} people`),
     more: 'Invite more people', moreText: 'Whoever is already invited gets no second email. The total goes up for everybody to see.', undelivered: (n: number): string => (n === 1 ? 'This email could not be sent:' : 'These emails could not be sent:'), retry: 'Try again', failed: 'The invitations could not be sent.',
   },
+  election: {
+    /** `mixed` is null if there is only one list. */
+    rules: (votes: number, per: number, mixed: boolean | null): string => `${votes === 1 ? 'You have 1 vote' : `You have ${votes} votes, ${per === 1 ? 'at most 1 for the same person' : per === votes ? 'even all for the same person' : `at most ${per} for the same person`}`}.${votes === 1 || mixed === null ? '' : mixed ? ' You may mix different lists.' : ' All votes go to the same list.'}`,
+    list: (n: number) => `List ${n}`, cast: (votes: number, abstained: number) => `${votes === 1 ? '1 vote' : `${votes} votes`}, ${abstained === 1 ? '1 abstention' : `${abstained} abstentions`}`,
+    left: (n: number): string => (n === 0 ? 'All votes given' : n === 1 ? '1 vote left' : `${n} votes left`), less: (name: string) => `One vote less for ${name}`, more: (name: string) => `One vote more for ${name}`,
+    oneList: (name: string) => `Your votes go to “${name}”. To switch, take them back there first.`, submit: 'Cast ballot', change: 'Change ballot', abstain: 'Abstain', abstained: 'You abstained. You can still vote.', closed: 'The election is closed.',
+    candidates: 'Candidates', example: 'Anna Berger\nBen Huber\n…', onePerLine: 'One name per line; pasting is quickest.', tooMany: (n: number, limit: number) => `${n} names are too many, the limit is ${limit}.`,
+    listName: (n: number) => `Name of list ${n}`, addList: 'Add another list', removeList: (n: number) => `Remove list ${n}`, votes: 'Votes per person',
+    cumulate: 'Cumulative voting', cumulateText: 'Several votes for the same person', perCandidate: 'At most for the same person', mix: 'Mixing lists', mixText: 'Votes for people from several lists', hideText: 'Once the result is shown, the election is closed.',
+  },
   editor: {
     title: 'Presentation title', slides: 'Slides', add: 'Add slide', preview: 'Preview', settings: 'Slide settings', heading: 'Title', question: 'Question', text: 'Text', more: 'Explanation (optional)',
     image: 'Image', addImage: 'Choose image', removeImage: 'Remove image', uploading: 'Uploading…', tooBig: 'The image is larger than 5 MB. Choose a smaller one.',
@@ -95,6 +108,7 @@ export const en = {
     unfinished: (n: number) => (n === 1 ? '1 slide is unfinished' : `${n} slides are unfinished`), missing: 'Unfinished', gone: 'This presentation doesn’t exist, or it belongs to another account.', back: 'To your presentations',
   },
   present: {
+    closeElection: 'Close election and show result', reopenElection: 'Hide result and reopen election',
     invitedOnly: 'Invited people only', personalLink: 'Open the link in your email.', present: (n: number, of: number) => `${n} of ${of} here`, sending: (n: number, of: number) => `Sending emails: ${n} of ${of}`, sentAll: (n: number) => (n === 1 ? '1 email sent' : `${n} emails sent`), undelivered: (n: number) => (n === 1 ? '1 email could not be sent' : `${n} emails could not be sent`), inviteMore: 'Invite more people', checkMails: 'Check emails',
     joinAt: 'Join at', code: 'Code', qr: 'QR code to join', seated: (n: number) => (n === 0 ? 'Nobody is here yet' : `${people(n)} here`),
     start: 'Start', previous: 'Previous slide', next: 'Next slide', lobby: 'Join page', reveal: 'Reveal results', conceal: 'Hide results', questions: 'Questions', fullscreen: 'Full screen',
@@ -104,6 +118,7 @@ export const en = {
     keys: 'Keys: arrows to move, R reveal, Q questions, F full screen', gone: 'This session doesn’t exist, or it belongs to another account.', back: 'To your sessions',
   },
   attend: {
+    closedWithout: 'You did not cast a ballot.',
     present: (n: number, of: number) => `${n} of ${of} here`, invitedOnly: 'Only for invited people', invitedOnlyText: 'Open the personal link from your invitation email. The code alone is not enough for this session.',
     waiting: 'You’re in', waitingText: 'The first slide appears here when the presenter starts.', look: 'Look at the big screen.', slide: 'Slide', questions: 'Questions',
     pickOne: 'Pick one', pickMany: 'Pick any number', send: 'Send', change: 'Change answer', sent: 'Your answer has been sent. You can still change it.', sentText: 'Sent',
@@ -113,6 +128,7 @@ export const en = {
     support: 'Support', supported: 'Supported', yours: 'Yours', done: 'Answered', offline: 'No connection. Reconnecting…',
     ended: 'The session is over', endedText: 'Thank you for taking part.', noSession: 'This session isn’t running', noSessionText: 'It may be over, or the code is wrong. Compare it with the big screen.', other: 'Enter another code',
     problems: {
+      closed: 'The election is already closed. Your ballot came too late.',
       'moved-on': 'The presenter has moved on. Your answer came too late.', limit: 'You’ve reached the limit.', 'questions-closed': 'New questions are closed at the moment.',
       'too-fast': 'That was too fast. Wait a few seconds.', other: 'That didn’t work. Try again.',
     } as Record<string, string>,

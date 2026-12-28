@@ -3,14 +3,18 @@ package de.plenarly.live;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.jboss.logging.Logger;
 
@@ -22,6 +26,7 @@ import io.quarkus.websockets.next.WebSocketConnection;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -45,6 +50,10 @@ public class Rooms {
 
     @Inject
     InvitationStore invitations;
+
+    /** Only there in development and tests. */
+    @Inject
+    Instance<Bots> bots;
 
     private final Map<String, Client> clients = new ConcurrentHashMap<>();
     private final Map<Long, Room> rooms = new ConcurrentHashMap<>();
@@ -93,12 +102,15 @@ public class Rooms {
     record Asking(Long id, String text, int votes, boolean answered, boolean voted, boolean mine) {
     }
 
-    /** What this participant has already answered to the current slide. */
-    record Mine(List<Integer> picks, List<Integer> ratings, List<String> texts) {
+    /** What this participant has already answered to the current slide. {@code ballot} is null before voting. */
+    record Mine(List<Integer> picks, List<Integer> ratings, List<String> texts, List<Integer> ballot) {
     }
 
-    /** {@code results} are missing while they are hidden, so they can't show up on the big screen by accident. */
-    record PresenterView(String t, String title, String code, int index, int total, Slide slide, boolean revealed, long answered,
+    /**
+     * {@code results} are missing while they are hidden, so they can't show up on the big screen by accident. {@code answered} counts
+     * people out of {@code of}: all who are invited, or else all who are here or have answered this slide before they left.
+     */
+    record PresenterView(String t, String title, String code, int index, int total, Slide slide, boolean revealed, long answered, int of,
             Results results, int people, Integer invited, InvitationStore.Mails mails, boolean qaOpen, List<Asking> questions) {
     }
 
@@ -106,7 +118,7 @@ public class Rooms {
     record Turnout(int invited, int people, long answered) {
     }
 
-    record AudienceView(String t, String title, int index, int total, Slide slide, Mine mine, Turnout turnout, boolean qaOpen,
+    record AudienceView(String t, String title, int index, int total, Slide slide, boolean closed, Mine mine, Turnout turnout, boolean qaOpen,
             List<Asking> questions) {
     }
 
@@ -191,7 +203,20 @@ public class Rooms {
             case "hide-text" -> store.hideText(session, need(m.id()));
             case "hide-word" -> store.hideWord(session, need(m.slide()), need(m.text()));
             case "end" -> store.end(session);
+            case "bots" -> {
+                if (!bots.isResolvable()) {
+                    throw new Refused("bad-message");
+                }
+                if (need(m.count()) > 0) {
+                    bots.get().add(session, m.count());
+                } else {
+                    bots.get().remove(session);
+                }
+            }
             default -> throw new Refused("bad-message");
+        }
+        if (bots.isResolvable()) {
+            bots.get().react(session);
         }
     }
 
@@ -249,8 +274,12 @@ public class Rooms {
                     all.forEach(c -> send(c, new Ended("ended")));
                     return;
                 }
-                int people = (int) all.stream().filter(c -> c.participant != null).map(c -> c.participant).distinct().count();
-                PresenterView presenter = presenterView(now, people);
+                Set<String> here = all.stream().filter(c -> c.participant != null).map(c -> c.participant).collect(Collectors.toSet());
+                if (bots.isResolvable()) {
+                    here.addAll(bots.get().ids(session));
+                }
+                int people = here.size();
+                PresenterView presenter = presenterView(now, here);
                 Turnout turnout = presenter.invited() == null ? null : new Turnout(presenter.invited(), people, presenter.answered());
                 for (Client c : all) {
                     send(c, c.participant == null ? presenter : audienceView(now, c.participant, turnout));
@@ -261,19 +290,23 @@ public class Rooms {
         }
     }
 
-    private static PresenterView presenterView(Snapshot now, int people) {
+    private static PresenterView presenterView(Snapshot now, Set<String> here) {
         LiveSession s = now.session();
         Slide slide = s.slide();
         boolean visible = slide != null && s.resultsVisible(slide);
         Results results = slide == null ? null : Results.of(slide, now.answers());
+        Set<String> able = new HashSet<>(here);
+        now.answers().forEach(a -> able.add(a.participant));
         return new PresenterView("presenter", s.title, s.code, s.slideIndex, s.slides.size(), slide, visible,
-                results == null ? 0 : results.people(), visible ? results : null, people, s.invited, now.mails(), s.qaOpen, questions(now, null));
+                results == null ? 0 : results.people(), s.invited == null ? able.size() : s.invited,
+                visible ? results : null, here.size(), s.invited, now.mails(), s.qaOpen, questions(now, null));
     }
 
     private static AudienceView audienceView(Snapshot now, String participant, Turnout turnout) {
         LiveSession s = now.session();
         Slide slide = s.slide();
-        return new AudienceView("audience", s.title, s.slideIndex, s.slides.size(), slide, slide == null ? null : mine(now, slide, participant),
+        return new AudienceView("audience", s.title, s.slideIndex, s.slides.size(), slide,
+                slide != null && s.closed(slide), slide == null ? null : mine(now, slide, participant),
                 turnout, s.qaOpen, questions(now, participant));
     }
 
@@ -287,7 +320,17 @@ public class Rooms {
             }
         }
         return new Mine(slide.kind() == Slide.Kind.CHOICE ? own.stream().map(a -> a.item).sorted().toList() : List.of(), ratings,
-                own.stream().filter(a -> a.text != null).map(a -> a.text).toList());
+                own.stream().filter(a -> a.text != null).map(a -> a.text).toList(), ballot(slide, own));
+    }
+
+    private static List<Integer> ballot(Slide slide, List<Answer> own) {
+        if (slide.kind() != Slide.Kind.ELECTION || own.isEmpty()) {
+            return null;
+        }
+        Integer[] votes = new Integer[slide.choices().size()];
+        Arrays.fill(votes, 0);
+        own.stream().filter(a -> a.item != null).forEach(a -> votes[a.item] = a.amount);
+        return List.of(votes);
     }
 
     private static List<Asking> questions(Snapshot now, String participant) {

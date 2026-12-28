@@ -3,7 +3,9 @@
 Live polls, word clouds, ratings, open questions and audience Q&A inside a presentation. The presenter shows the slides on
 a big screen; the audience answers on their phones, without an app or an account.
 
-- **Slides:** content (title, text, image), poll, word cloud, rating from 1 to 5, open question
+- **Slides:** content (title, text, image), poll, election, word cloud, rating from 1 to 5, open question
+- **Elections:** up to 60 candidates, in one or several lists, and a number of votes per person. Optionally several votes for the
+  same candidate (cumulative voting) and votes across lists. People can abstain. Showing the result closes the election
 - **Presenting:** full screen, keyboard and clicker control, results that stay hidden until they are revealed
 - **Invited people only:** instead of a public code, everybody on a list of email addresses gets a personal link. One link is one
   vote, answers stay anonymous, and everybody sees how many of the invited are there and have answered
@@ -25,10 +27,15 @@ the password `plenarly-dev`, or register (any address works, Keycloak sends no m
 <http://localhost:8025>. Phones must be on the same network; the join
 page shows this computer's LAN address. Present from `localhost`: the login only accepts that address in development.
 
-Every result slide with sample answers, for design work: `/demo/poll`, `/demo/fan`, `/demo/words`, `/demo/rating` and
-`/demo/open`. They exist in development only.
+For an audience without phones, use *Bots* at the bottom of the presenter's screen: they join, answer every slide and ask
+questions. *Entfernen* removes them with everything they said. They exist in development and tests only, never in a production
+build, and not in sessions for invited people.
 
-The `dev` account always has a sample presentation, from `src/main/resources/db/dev/`. Development data lives in `.dev-db/`;
+Every result slide with sample answers, for design work: `/demo/poll`, `/demo/fan`, `/demo/words`, `/demo/rating`,
+`/demo/open`, `/demo/election` and `/demo/election-lists`. They exist in development only.
+
+The `dev` account always has sample presentations, from `src/main/resources/db/dev/`. One is an election that is under way,
+with ballots already cast: vote at `/s/202700`, present it at `/present/-2`. Development data lives in `.dev-db/`;
 delete that folder to start over. Keycloak's admin console is at <http://localhost:8190/auth/admin> (admin / admin).
 
 | Port | Used by |

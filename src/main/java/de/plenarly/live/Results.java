@@ -11,8 +11,8 @@ import java.util.Map;
 
 import de.plenarly.deck.Slide;
 
-/** What an audience said about one slide. Only the list that fits the kind of slide is filled. */
-public record Results(long people, List<Integer> counts, List<Rating> ratings, List<Word> words, List<Entry> entries) {
+/** What an audience said about one slide. Only the list that fits the kind of slide is filled; {@code abstained} is for elections. */
+public record Results(long people, List<Integer> counts, List<Rating> ratings, List<Word> words, List<Entry> entries, Integer abstained) {
 
     /** {@code spread} counts the votes for every step, from the lowest to the highest. */
     public record Rating(double average, int count, List<Integer> spread) {
@@ -28,12 +28,14 @@ public record Results(long people, List<Integer> counts, List<Rating> ratings, L
     static Results of(Slide slide, List<Answer> answers) {
         long people = answers.stream().map(a -> a.participant).distinct().count();
         return switch (slide.kind()) {
-            case CONTENT -> new Results(0, null, null, null, null);
-            case CHOICE -> new Results(people, counts(slide.options().size(), 0, answers.stream().map(a -> a.item).toList()), null, null, null);
-            case SCALE -> new Results(people, null, ratings(slide, answers), null, null);
-            case WORDS -> new Results(people, null, null, words(answers), null);
+            case CONTENT -> new Results(0, null, null, null, null, null);
+            case CHOICE -> new Results(people, counts(slide.options().size(), 0, answers.stream().map(a -> a.item).toList()), null, null, null, null);
+            case SCALE -> new Results(people, null, ratings(slide, answers), null, null, null);
+            case WORDS -> new Results(people, null, null, words(answers), null, null);
             case OPEN -> new Results(people, null, null, null, answers.stream().filter(a -> !a.hidden)
-                    .sorted(Comparator.comparing((Answer a) -> a.id).reversed()).map(a -> new Entry(a.id, a.text)).toList());
+                    .sorted(Comparator.comparing((Answer a) -> a.id).reversed()).map(a -> new Entry(a.id, a.text)).toList(), null);
+            case ELECTION -> new Results(people, votes(slide.choices().size(), answers), null, null, null,
+                    (int) answers.stream().filter(a -> a.item == null).count());
         };
     }
 
@@ -45,6 +47,12 @@ public record Results(long people, List<Integer> counts, List<Rating> ratings, L
             }
         }
         return Arrays.stream(counts).boxed().toList();
+    }
+
+    private static List<Integer> votes(int size, List<Answer> answers) {
+        int[] votes = new int[size];
+        answers.stream().filter(a -> a.item != null).forEach(a -> votes[a.item] += a.amount);
+        return Arrays.stream(votes).boxed().toList();
     }
 
     private static List<Rating> ratings(Slide slide, List<Answer> answers) {

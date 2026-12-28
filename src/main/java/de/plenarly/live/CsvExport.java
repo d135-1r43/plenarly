@@ -37,7 +37,7 @@ final class CsvExport {
             Slide slide = s.slides.get(i);
             for (Answer a : bySlide.getOrDefault(slide.id(), List.of())) {
                 row(csv, separator, List.of(i + 1, slide.title(), type(slide.kind(), german), secret ? "" : person(people, a.participant),
-                        a.item == null ? a.text : slide.options().get(a.item), a.amount == null ? "" : a.amount, yes(a.hidden, german),
+                        answer(slide, a, german), a.amount == null ? "" : a.amount, yes(a.hidden, german),
                         secret ? "" : a.createdAt.truncatedTo(ChronoUnit.SECONDS)));
             }
         }
@@ -47,6 +47,13 @@ final class CsvExport {
                     secret ? "" : q.question().createdAt.truncatedTo(ChronoUnit.SECONDS)));
         }
         return csv.toString();
+    }
+
+    private static String answer(Slide slide, Answer a, boolean german) {
+        if (a.item != null) {
+            return slide.choices().get(a.item);
+        }
+        return a.text != null ? a.text : german ? "Enthaltung" : "Abstention";
     }
 
     private static int person(Map<String, Integer> people, String participant) {
@@ -64,6 +71,7 @@ final class CsvExport {
             case WORDS -> german ? "Wortwolke" : "Word cloud";
             case OPEN -> german ? "Offene Frage" : "Open question";
             case SCALE -> german ? "Bewertung" : "Rating";
+            case ELECTION -> german ? "Wahl" : "Election";
         };
     }
 

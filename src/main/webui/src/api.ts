@@ -1,28 +1,34 @@
 import { language } from './i18n';
 
-export type Kind = 'CONTENT' | 'CHOICE' | 'WORDS' | 'OPEN' | 'SCALE';
-export const KINDS: Kind[] = ['CONTENT', 'CHOICE', 'WORDS', 'SCALE', 'OPEN'];
+export type Kind = 'CONTENT' | 'CHOICE' | 'WORDS' | 'OPEN' | 'SCALE' | 'ELECTION';
+export const KINDS: Kind[] = ['CONTENT', 'CHOICE', 'ELECTION', 'WORDS', 'SCALE', 'OPEN'];
 export const STEPS = 5;
 
 export interface Slide {
   id: string; kind: Kind; title: string; text: string | null; image: string | null; options: string[];
   multiple: boolean; hideResults: boolean; low: string | null; high: string | null; chart: 'BARS' | 'FAN';
+  /** Only for elections: the candidates, in one list without a name or in several. */
+  lists: { name: string; candidates: string[] }[]; votes: number; perCandidate: number; mixed: boolean;
 }
 export interface Results {
   people: number; counts: number[] | null; ratings: { average: number; count: number; spread: number[] }[] | null;
-  words: { text: string; count: number }[] | null; entries: { id: number; text: string }[] | null;
+  words: { text: string; count: number }[] | null; entries: { id: number; text: string }[] | null; abstained: number | null;
 }
 export interface Question { id: number; text: string; votes: number; answered: boolean; voted: boolean; mine: boolean }
 
 export interface PresenterView {
   t: 'presenter'; title: string; code: string; index: number; total: number; slide: Slide | null; revealed: boolean;
-  answered: number; results: Results | null; people: number;
+  answered: number;
+  /** How many could have answered. */
+  of: number; results: Results | null; people: number;
   /** Null when the code is enough to take part. */
   invited: number | null; mails: { pending: number; sent: number; failed: number } | null; qaOpen: boolean; questions: Question[];
 }
 export interface AudienceView {
   t: 'audience'; title: string; index: number; total: number; slide: Slide | null;
-  mine: { picks: number[]; ratings: (number | null)[]; texts: string[] } | null;
+  /** An election whose result is on the screen. */
+  closed: boolean;
+  mine: { picks: number[]; ratings: (number | null)[]; texts: string[]; ballot: number[] | null } | null;
   /** Only with invited people. */
   turnout: { invited: number; people: number; answered: number } | null; qaOpen: boolean; questions: Question[];
 }
@@ -118,16 +124,25 @@ export function randomId() {
 
 export const blankSlide = (kind: Kind): Slide => ({
   id: randomId(), kind, title: '', text: null, image: null, options: kind === 'CHOICE' ? ['', ''] : kind === 'SCALE' ? [''] : [],
-  multiple: false, hideResults: false, low: null, high: null, chart: 'BARS',
+  multiple: false, hideResults: kind === 'ELECTION', low: null, high: null, chart: 'BARS',
+  lists: kind === 'ELECTION' ? [{ name: '', candidates: [] }] : [], votes: kind === 'ELECTION' ? 3 : 1, perCandidate: 1, mixed: true,
 });
 
 /** The fan shows parts of a whole, so everyone has to have exactly one answer in it. */
 export const asFan = (s: Slide) => s.kind === 'CHOICE' && s.chart === 'FAN' && !s.multiple;
 
+/** Counted through all lists, the way ballots and results refer to them. */
+export const candidates = (s: Slide) => s.lists.flatMap((l) => l.candidates);
+
 /** Mirrors Slide.complete() on the server. */
 export function complete(s: Slide) {
   const filled = s.options.filter((o) => o.trim()).length;
   if (s.kind === 'CONTENT') return !!(s.title.trim() || s.text?.trim() || s.image);
+  if (s.kind === 'ELECTION') {
+    const used = s.lists.filter((l) => l.candidates.some((c) => c.trim()));
+    const people = candidates(s).filter((c) => c.trim()).length;
+    return !!s.title.trim() && people >= 1 && people <= 60 && (used.length === 1 || used.every((l) => l.name.trim()));
+  }
   return !!s.title.trim() && (s.kind !== 'CHOICE' || filled >= 2) && (s.kind !== 'SCALE' || filled >= 1);
 }
 

@@ -112,10 +112,11 @@ function Vote() {
 }
 
 function specimen(kind: Kind, { home: { samples: s } }: Texts): { slide: Slide; results: Results } {
-  const [title, ...rest] = { CONTENT: s.welcome, CHOICE: s.poll, WORDS: s.words, SCALE: s.rating, OPEN: s.open }[kind];
+  const [title, ...rest] = { CONTENT: s.welcome, CHOICE: s.poll, WORDS: s.words, SCALE: s.rating, OPEN: s.open, ELECTION: s.election }[kind];
   const slide: Slide = {
     id: kind, kind, title, text: kind === 'CONTENT' ? rest[0] : null, image: null, options: kind === 'CHOICE' || kind === 'SCALE' ? rest : [],
     multiple: false, hideResults: false, low: s.low, high: s.high, chart: 'BARS',
+    lists: kind === 'ELECTION' ? [{ name: '', candidates: rest }] : [], votes: 3, perCandidate: 2, mixed: true,
   };
   const results: Record<Kind, Results> = {
     CONTENT: EMPTY,
@@ -126,6 +127,7 @@ function specimen(kind: Kind, { home: { samples: s } }: Texts): { slide: Slide; 
         { average: 2.7, count: 58, spread: [10, 18, 15, 10, 5] }, { average: 4.1, count: 58, spread: [1, 3, 9, 21, 24] }, { average: 3.3, count: 58, spread: [6, 9, 15, 17, 11] },
       ],
     },
+    ELECTION: { ...EMPTY, people: 48, counts: [51, 26, 38, 23], abstained: 1 },
     OPEN: { ...EMPTY, people: 3, entries: rest.map((text, id) => ({ id, text })) },
   };
   return { slide, results: results[kind] };

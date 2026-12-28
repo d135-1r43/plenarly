@@ -118,6 +118,7 @@ class InvitationTest {
         assertEquals(2, seen.getJsonObject("turnout").getInteger("invited"), "everybody sees the numbers");
         other.send(pick(0));
         JsonObject counted = stage.await(m -> m.getLong("answered") == 2);
+        assertEquals(counted.getInteger("invited"), counted.getInteger("of"));
         assertEquals(2, counted.getJsonObject("results").getJsonArray("counts").stream().mapToInt(c -> (Integer) c).sum(), "two people, two votes");
 
         // Neither the key nor the address is stored next to an answer

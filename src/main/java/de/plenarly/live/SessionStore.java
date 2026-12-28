@@ -217,6 +217,21 @@ public class SessionStore {
                     }
                 }
             }
+            case ELECTION -> {
+                if (s.closed(slide)) {
+                    throw new Refused("closed");
+                }
+                require(slide.allows(m.ballot()));
+                forget(id, slide, participant);
+                for (int i = 0; i < m.ballot().size(); i++) {
+                    if (m.ballot().get(i) > 0) {
+                        add(id, slide, participant, i, m.ballot().get(i), null);
+                    }
+                }
+                if (m.ballot().stream().allMatch(v -> v == 0)) {
+                    add(id, slide, participant, null, 0, null);
+                }
+            }
             case WORDS -> write(id, slide, participant, clean(m.text(), WORD_LENGTH), WORDS_EACH);
             case OPEN -> write(id, slide, participant, clean(m.text(), TEXT_LENGTH), TEXTS_EACH);
         }

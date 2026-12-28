@@ -74,6 +74,11 @@ public class LiveSession extends PanacheEntity {
         return !slide.hideResults() || revealedIds().contains(slide.id());
     }
 
+    /** Nobody votes knowing the result: once it is shown, an election with hidden results takes no more ballots. */
+    boolean closed(Slide slide) {
+        return slide.kind() == Slide.Kind.ELECTION && slide.hideResults() && resultsVisible(slide);
+    }
+
     void reveal(Slide slide, boolean on) {
         Set<String> ids = revealedIds();
         if (on ? ids.add(slide.id()) : ids.remove(slide.id())) {

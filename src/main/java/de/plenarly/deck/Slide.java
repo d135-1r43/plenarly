@@ -2,6 +2,9 @@ package de.plenarly.deck;
 
 import java.util.List;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -10,6 +13,10 @@ import jakarta.validation.constraints.Size;
  * One slide. {@code id} stays the same while the slide is edited and moved; answers refer to it. {@code options} are the
  * choices of a poll or the statements of a rating. Half-written slides are valid, because the editor saves while people
  * type; {@link #complete()} says whether the slide can be presented.
+ * <p>
+ * An election has {@code lists} instead of options, a single one without a name if there are no lists. Everybody has
+ * {@code votes}, may give up to {@code perCandidate} of them to the same person, and with {@code mixed} spread them over
+ * several lists.
  */
 public record Slide(
         @NotNull @Pattern(regexp = "[A-Za-z0-9-]{1,36}") String id,
@@ -22,10 +29,14 @@ public record Slide(
         boolean hideResults,
         @Size(max = 40) String low,
         @Size(max = 40) String high,
-        Chart chart) {
+        Chart chart,
+        @Size(max = 10) List<@NotNull @Valid Group> lists,
+        @Min(1) @Max(MAX_VOTES) Integer votes,
+        @Min(1) @Max(MAX_VOTES) Integer perCandidate,
+        Boolean mixed) {
 
     public enum Kind {
-        CONTENT, CHOICE, WORDS, OPEN, SCALE
+        CONTENT, CHOICE, WORDS, OPEN, SCALE, ELECTION
     }
 
     /** How the result of a poll is drawn. */
@@ -33,10 +44,21 @@ public record Slide(
         BARS, FAN
     }
 
-    /** Slides written before there was a choice show bars. */
+    /** A list of candidates in an election. */
+    public record Group(@NotNull @Size(max = 60) String name, @NotNull @Size(max = 200) List<@NotNull @Size(max = 100) String> candidates) {
+    }
+
+    /** Slides written before these settings existed don't have them. */
     public Slide {
         chart = chart == null ? Chart.BARS : chart;
+        lists = lists == null ? List.of() : lists;
+        votes = votes == null ? 1 : votes;
+        perCandidate = perCandidate == null ? 1 : perCandidate;
+        mixed = mixed == null || mixed;
     }
+
+    public static final int MAX_VOTES = 50;
+    public static final int MAX_CANDIDATES = 60;
 
     /** Ratings go from 1 to this. */
     public static final int STEPS = 5;
@@ -48,13 +70,48 @@ public record Slide(
             case CHOICE -> !title.isBlank() && filled >= 2;
             case SCALE -> !title.isBlank() && filled >= 1;
             case WORDS, OPEN -> !title.isBlank();
+            case ELECTION -> {
+                List<Group> used = filled(lists);
+                long candidates = used.stream().mapToLong(g -> g.candidates().size()).sum();
+                yield !title.isBlank() && candidates >= 1 && candidates <= MAX_CANDIDATES
+                        && (used.size() == 1 || used.stream().noneMatch(g -> g.name().isEmpty()));
+            }
         };
+    }
+
+    /** What an answer's item number refers to. The candidates of an election are counted through all lists. */
+    public List<String> choices() {
+        return kind == Kind.ELECTION ? lists.stream().flatMap(g -> g.candidates().stream()).toList() : options;
+    }
+
+    /** Whether somebody may vote like this: {@code ballot} has the votes for each candidate. All zero means abstaining. */
+    public boolean allows(List<Integer> ballot) {
+        if (ballot == null || ballot.size() != choices().size()
+                || ballot.stream().anyMatch(v -> v == null || v < 0 || v > perCandidate)
+                || ballot.stream().mapToInt(Integer::intValue).sum() > votes) {
+            return false;
+        }
+        int at = 0;
+        int touched = 0;
+        for (Group list : lists) {
+            int end = at + list.candidates().size();
+            touched += ballot.subList(at, end).stream().anyMatch(v -> v > 0) ? 1 : 0;
+            at = end;
+        }
+        return mixed || touched <= 1;
+    }
+
+    private static List<Group> filled(List<Group> lists) {
+        return lists.stream()
+                .map(g -> new Group(g.name().strip(), g.candidates().stream().map(String::strip).filter(c -> !c.isEmpty()).toList()))
+                .filter(g -> !g.candidates().isEmpty()).toList();
     }
 
     /** What gets presented: without empty options and stray spaces. */
     public Slide tidy() {
         return new Slide(id, kind, title.strip(), strip(text), image,
-                options.stream().map(String::strip).filter(o -> !o.isEmpty()).toList(), multiple, hideResults, strip(low), strip(high), chart);
+                options.stream().map(String::strip).filter(o -> !o.isEmpty()).toList(), multiple, hideResults, strip(low), strip(high), chart,
+                filled(lists), votes, Math.min(perCandidate, votes), mixed);
     }
 
     private static String strip(String s) {

@@ -4,7 +4,7 @@ import { EMPTY, SlideView } from '../ui/SlideView';
 
 /** Only while developing: every kind of question on the big screen, with a made-up result. */
 const slide = (kind: Kind, title: string, options: string[] = []): Slide => ({
-  id: `demo-${kind}`, kind, title, text: null, image: null, options, multiple: false, hideResults: false, low: 'Stimme nicht zu', high: 'Stimme voll zu', chart: 'BARS',
+  id: `demo-${kind}`, kind, title, text: null, image: null, options, multiple: false, hideResults: false, low: 'Stimme nicht zu', high: 'Stimme voll zu', chart: 'BARS', lists: [], votes: 1, perCandidate: 1, mixed: true,
 });
 
 const DEMOS: Record<string, { slide: Slide; results: Results }> = {
@@ -23,6 +23,18 @@ const DEMOS: Record<string, { slide: Slide; results: Results }> = {
   'fan-many': {
     slide: { ...slide('CHOICE', 'Welches Thema gehen wir im ersten Quartal zuerst an?', ['Neue Schichtplanung', 'Umbau von Gebäude C', 'Weiterbildungsbudget', 'Mobiles Arbeiten', 'Kantine und Pausenräume', 'Bessere Übergaben zwischen Früh- und Spätschicht', 'Parkplätze und Fahrradstellplätze', 'Etwas anderes']), chart: 'FAN' },
     results: { ...EMPTY, people: 143, counts: [28, 9, 28, 21, 14, 24, 17, 2] },
+  },
+  election: {
+    slide: { ...slide('ELECTION', 'Wer soll in den Vorstand?'), votes: 5, perCandidate: 1, lists: [{ name: '', candidates: ['Anna Berger', 'Ben Huber', 'Cem Yilmaz', 'Dora Lang', 'Emil Kraus', 'Frida Klein', 'Georg Maier'] }] },
+    results: { ...EMPTY, people: 63, counts: [54, 31, 47, 22, 38, 49, 12], abstained: 2 },
+  },
+  'election-many': {
+    slide: { ...slide('ELECTION', 'Wer soll in den Ausschuss?'), votes: 5, perCandidate: 1, lists: [{ name: '', candidates: Array.from({ length: 24 }, (_, i) => `${['Anna', 'Ben', 'Cem', 'Dora', 'Emil', 'Frida'][i % 6]} ${['Berger', 'Huber', 'Yilmaz-Schönberger', 'Lang'][Math.floor(i / 6)]}`) }] },
+    results: { ...EMPTY, people: 63, counts: Array.from({ length: 24 }, (_, i) => (i * 17) % 41), abstained: 0 },
+  },
+  'election-lists': {
+    slide: { ...slide('ELECTION', 'Wer soll in den Vorstand?'), votes: 6, perCandidate: 3, lists: [{ name: 'Gemeinsam für den Verein', candidates: ['Anna Berger', 'Ben Huber', 'Cem Yilmaz', 'Dora Lang'] }, { name: 'Jugend und Sport', candidates: ['Emil Kraus', 'Frida Klein', 'Georg Maier'] }, { name: 'Neue Wege', candidates: ['Hanna Roth', 'Ivo Pavic', 'Jana Wolf', 'Karl Sommer'] }] },
+    results: { ...EMPTY, people: 63, counts: [71, 34, 29, 12, 48, 66, 21, 40, 18, 9, 5], abstained: 1 },
   },
   'words-few': { slide: slide('WORDS', 'Was macht gute Zusammenarbeit aus?'), results: { ...EMPTY, people: 3, words: [{ text: 'Vertrauen', count: 2 }, { text: 'Mut', count: 1 }] } },
   'words-many': {

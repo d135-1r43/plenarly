@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { api, ApiError, signInAgain, spaced, type PresenterDesk, type PresenterView } from '../api';
 import { useLanguage } from '../i18n';
 import { useRoom } from '../room';
+import { Bots } from '../ui/Bots';
 import { Confirm } from '../ui/Desk';
 import { Hall } from '../ui/Hall';
 import { InviteMore } from '../ui/Invite';
@@ -54,7 +55,7 @@ function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: Presen
       if (e.ctrlKey || e.metaKey || e.altKey || ending || inviting) return;
       const on = e.target as HTMLElement;
       if (on.closest('input, textarea, select') && !['PageUp', 'PageDown'].includes(e.key)) return;
-      if (on.closest('button, a') && [' ', 'Enter'].includes(e.key)) return;
+      if (on.closest('button, a, summary') && [' ', 'Enter'].includes(e.key)) return;
       const action = {
         ArrowRight: () => turn(1), PageDown: () => turn(1), ' ': () => turn(1), Enter: () => turn(1), ArrowLeft: () => turn(-1), PageUp: () => turn(-1),
         r: reveal, q: () => setAsking((a) => !a), f: fullscreen,
@@ -81,7 +82,7 @@ function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: Presen
       <div className="stagebody">
         {slide
           ? <div className="screen" key={slide.id}><div className="screen-inner">
-              <SlideView slide={slide} results={view.results} answered={view.answered} invited={view.invited}
+              <SlideView slide={slide} results={view.results} answered={view.answered} of={view.of}
                 onHide={(what) => send('id' in what ? { t: 'hide-text', id: what.id } : { t: 'hide-word', slide: slide.id, text: what.word })} />
             </div></div>
           : view.invited !== null ? <InvitedLobby view={view} invited={view.invited} onInvite={() => setInviting(true)} />
@@ -96,8 +97,9 @@ function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: Presen
         {index < 0
           ? <button type="button" className="btn call" onClick={() => turn(1)}>{t.start}</button>
           : <button type="button" className="btn quiet icon" disabled={index >= total - 1} aria-label={t.next} title={t.next} onClick={() => turn(1)}><Arrow /></button>}
-        {slide?.hideResults && slide.kind !== 'CONTENT' && <button type="button" className={`btn ${view.revealed ? 'quiet' : 'call'}`} onClick={reveal}>{view.revealed ? t.conceal : t.reveal}</button>}
+        {slide?.hideResults && slide.kind !== 'CONTENT' && <button type="button" className={`btn ${view.revealed ? 'quiet' : 'call'}`} onClick={reveal}>{slide.kind === 'ELECTION' ? (view.revealed ? t.reopenElection : t.closeElection) : view.revealed ? t.conceal : t.reveal}</button>}
         <span className="gap" />
+        {import.meta.env.DEV && view.invited === null && <Bots send={send} />}
         <span className="position">{view.invited === null ? t.seated(view.people) : t.present(view.people, view.invited)}</span>
         <button type="button" className="btn quiet" aria-expanded={asking} onClick={() => setAsking(!asking)}>{t.questions}{open > 0 && <b className="badge" key={open}>{n(open)}</b>}</button>
         <button type="button" className="btn quiet" onClick={fullscreen}>{t.fullscreen}</button>

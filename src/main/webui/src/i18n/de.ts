@@ -13,14 +13,16 @@ export const de: Texts = {
   kinds: {
     CONTENT: { name: 'Inhalt', about: 'Titel, Text und ein Bild' },
     CHOICE: { name: 'Umfrage', about: 'Auswahl aus bis zu acht Optionen' },
+    ELECTION: { name: 'Wahl', about: 'Mehrere Stimmen, auch zum Kumulieren und Panaschieren' },
     WORDS: { name: 'Wortwolke', about: 'Bis zu drei Wörter pro Person' },
     SCALE: { name: 'Bewertung', about: 'Aussagen auf einer Skala von 1 bis 5' },
     OPEN: { name: 'Offene Frage', about: 'Antworten in eigenen Worten' },
   },
   slide: {
+    ballots: (n, of) => (of != null ? `${n}/${of} Stimmzettel` : n === 1 ? '1 Stimmzettel' : `${n} Stimmzettel`),
     turnout: (n, of) => `${n} von ${of} haben geantwortet`,
-    untitled: 'Folie ohne Titel', option: (n) => `Option ${n}`, votes: (n) => (n === 1 ? '1 Stimme' : `${n} Stimmen`),
-    answers: (n) => (n === 1 ? '1 Antwort' : `${n} Antworten`), hidden: 'Die Ergebnisse sind noch verdeckt', noWords: 'Hier erscheinen die Wörter, sobald sie eintreffen',
+    untitled: 'Folie ohne Titel', option: (n) => `Option ${n}`, votes: (n, of) => (of != null ? `${n}/${of} Stimmen` : n === 1 ? '1 Stimme' : `${n} Stimmen`),
+    answers: (n, of) => (of != null ? `${n}/${of} Antworten` : n === 1 ? '1 Antwort' : `${n} Antworten`), hidden: 'Die Ergebnisse sind noch verdeckt', noWords: 'Hier erscheinen die Wörter, sobald sie eintreffen',
     noTexts: 'Hier erscheinen die Antworten, sobald sie eintreffen', deviation: (x) => `Standardabweichung ± ${x}`, average: (x) => `${x} im Durchschnitt`, step: (step, n) => `${step}: ${n}`,
     remove: (text) => `„${text}“ ausblenden`,
   },
@@ -35,7 +37,8 @@ export const de: Texts = {
       welcome: ['Betriebsversammlung', 'Tagesordnung, Neues von den Standorten und Ihre Fragen.'], poll: ['Welches Thema kommt zuerst?', 'Neuer Schichtplan', 'Umbau von Gebäude C', 'Budget für Weiterbildung'],
       words: ['Was macht eine gute Sitzung aus?', 'Vorbereitung', 'Tagesordnung', 'Ehrlichkeit', 'Pausen', 'Beschlüsse', 'Humor', 'Pünktlichkeit', 'Zuhören'],
       rating: ['Wie erleben Sie das neue Büro?', 'Ich kann mich konzentrieren', 'Ich treffe die richtigen Leute', 'Der Weg lohnt sich'], low: 'Stimme nicht zu', high: 'Stimme zu',
-      open: ['Womit sollten wir aufhören?', 'Sitzungen ohne Tagesordnung', 'Denselben Bericht an drei Abteilungen schicken', 'Entscheidungen nach 17 Uhr'],
+      election: ['Wer soll in den Vorstand?', 'Anna Berger', 'Ben Huber', 'Cem Yilmaz', 'Dora Lang'],
+    open: ['Womit sollten wir aufhören?', 'Sitzungen ohne Tagesordnung', 'Denselben Bericht an drei Abteilungen schicken', 'Entscheidungen nach 17 Uhr'],
     },
     how: 'So läuft eine Sitzung ab',
     steps: [
@@ -82,6 +85,15 @@ export const de: Texts = {
     tooMany: (left) => `Heute können Sie noch ${left} Einladungen verschicken.`, submit: (n) => (n === 0 ? 'Einladen' : n === 1 ? '1 Person einladen' : `${n} Personen einladen`),
     more: 'Weitere einladen', moreText: 'Wer schon eingeladen ist, bekommt keine zweite E-Mail. Die Gesamtzahl steigt für alle sichtbar.', undelivered: (n) => (n === 1 ? 'Diese E-Mail ging nicht raus:' : 'Diese E-Mails gingen nicht raus:'), retry: 'Noch einmal versuchen', failed: 'Die Einladungen konnten nicht verschickt werden.',
   },
+  election: {
+    rules: (votes, per, mixed) => `${votes === 1 ? 'Sie haben 1 Stimme' : `Sie haben ${votes} Stimmen, ${per === 1 ? 'höchstens 1 für dieselbe Person' : per === votes ? 'auch alle für dieselbe Person' : `höchstens ${per} für dieselbe Person`}`}.${votes === 1 || mixed === null ? '' : mixed ? ' Sie dürfen verschiedene Listen mischen.' : ' Alle Stimmen gehen an dieselbe Liste.'}`,
+    list: (n) => `Liste ${n}`, cast: (votes, abstained) => `${votes === 1 ? '1 Stimme' : `${votes} Stimmen`}, ${abstained === 1 ? '1 Enthaltung' : `${abstained} Enthaltungen`}`,
+    left: (n) => (n === 0 ? 'Alle Stimmen vergeben' : n === 1 ? 'Noch 1 Stimme' : `Noch ${n} Stimmen`), less: (name) => `Eine Stimme weniger für ${name}`, more: (name) => `Eine Stimme mehr für ${name}`,
+    oneList: (name) => `Ihre Stimmen gehen an „${name}“. Um zu wechseln, nehmen Sie sie dort zurück.`, submit: 'Stimmzettel abgeben', change: 'Stimmzettel ändern', abstain: 'Enthalten', abstained: 'Sie haben sich enthalten. Sie können noch wählen.', closed: 'Die Wahl ist geschlossen.',
+    candidates: 'Zur Wahl stehen', example: 'Anna Berger\nBen Huber\n…', onePerLine: 'Ein Name pro Zeile, am schnellsten durch Einfügen.', tooMany: (n, limit) => `${n} Namen sind zu viele, höchstens ${limit} sind möglich.`,
+    listName: (n) => `Name der Liste ${n}`, addList: 'Weitere Liste', removeList: (n) => `Liste ${n} entfernen`, votes: 'Stimmen pro Person',
+    cumulate: 'Kumulieren', cumulateText: 'Mehrere Stimmen für dieselbe Person', perCandidate: 'Höchstens für dieselbe Person', mix: 'Panaschieren', mixText: 'Stimmen auf mehrere Listen verteilen', hideText: 'Sobald das Ergebnis zu sehen ist, ist die Wahl geschlossen.',
+  },
   editor: {
     title: 'Titel der Präsentation', slides: 'Folien', add: 'Folie hinzufügen', preview: 'Vorschau', settings: 'Einstellungen der Folie', heading: 'Titel', question: 'Frage', text: 'Text', more: 'Erläuterung (optional)',
     image: 'Bild', addImage: 'Bild auswählen', removeImage: 'Bild entfernen', uploading: 'Wird hochgeladen…', tooBig: 'Das Bild ist größer als 5 MB. Wählen Sie ein kleineres.',
@@ -95,6 +107,7 @@ export const de: Texts = {
     unfinished: (n) => (n === 1 ? '1 Folie ist unfertig' : `${n} Folien sind unfertig`), missing: 'Unfertig', gone: 'Diese Präsentation gibt es nicht, oder sie gehört zu einem anderen Konto.', back: 'Zu Ihren Präsentationen',
   },
   present: {
+    closeElection: 'Wahl schließen und Ergebnis zeigen', reopenElection: 'Ergebnis verdecken und Wahl öffnen',
     invitedOnly: 'Nur für Eingeladene', personalLink: 'Öffnen Sie den Link aus Ihrer E‑Mail.', present: (n, of) => `${n} von ${of} sind da`, sending: (n, of) => `E-Mails werden verschickt: ${n} von ${of}`, sentAll: (n) => (n === 1 ? '1 E-Mail verschickt' : `${n} E-Mails verschickt`), undelivered: (n) => (n === 1 ? '1 E-Mail ging nicht raus' : `${n} E-Mails gingen nicht raus`), inviteMore: 'Weitere einladen', checkMails: 'E-Mails prüfen',
     joinAt: 'Teilnehmen unter', code: 'Code', qr: 'QR-Code zum Teilnehmen', seated: (n) => (n === 0 ? 'Noch ist niemand da' : `${people(n)} im Saal`),
     start: 'Starten', previous: 'Vorherige Folie', next: 'Nächste Folie', lobby: 'Beitrittsseite', reveal: 'Ergebnisse zeigen', conceal: 'Ergebnisse verdecken', questions: 'Fragen', fullscreen: 'Vollbild',
@@ -104,6 +117,7 @@ export const de: Texts = {
     keys: 'Tasten: Pfeile zum Blättern, R Ergebnisse, Q Fragen, F Vollbild', gone: 'Diese Sitzung gibt es nicht, oder sie gehört zu einem anderen Konto.', back: 'Zu Ihren Sitzungen',
   },
   attend: {
+    closedWithout: 'Sie haben keinen Stimmzettel abgegeben.',
     present: (n, of) => `${n} von ${of} sind da`, invitedOnly: 'Nur für Eingeladene', invitedOnlyText: 'Öffnen Sie den persönlichen Link aus Ihrer Einladung per E-Mail. Der Code allein reicht für diese Sitzung nicht.',
     waiting: 'Sie sind dabei', waitingText: 'Hier erscheint die erste Folie, sobald es losgeht.', look: 'Schauen Sie auf die Leinwand.', slide: 'Folie', questions: 'Fragen',
     pickOne: 'Wählen Sie eine Option', pickMany: 'Wählen Sie beliebig viele Optionen', send: 'Senden', change: 'Antwort ändern', sent: 'Ihre Antwort ist angekommen. Sie können sie noch ändern.', sentText: 'Gesendet',
@@ -113,6 +127,7 @@ export const de: Texts = {
     support: 'Unterstützen', supported: 'Unterstützt', yours: 'Von Ihnen', done: 'Beantwortet', offline: 'Keine Verbindung. Es wird neu verbunden…',
     ended: 'Die Sitzung ist beendet', endedText: 'Vielen Dank fürs Mitmachen.', noSession: 'Diese Sitzung läuft nicht', noSessionText: 'Vielleicht ist sie vorbei, oder der Code stimmt nicht. Vergleichen Sie ihn mit der Leinwand.', other: 'Anderen Code eingeben',
     problems: {
+      closed: 'Die Wahl ist schon geschlossen. Ihr Stimmzettel kam zu spät.',
       'moved-on': 'Die Präsentation ist schon weiter. Ihre Antwort kam zu spät.', limit: 'Mehr ist nicht möglich.', 'questions-closed': 'Neue Fragen sind gerade nicht möglich.',
       'too-fast': 'Das war zu schnell. Warten Sie ein paar Sekunden.', other: 'Das hat nicht geklappt. Versuchen Sie es noch einmal.',
     },

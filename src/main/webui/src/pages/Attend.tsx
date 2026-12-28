@@ -4,6 +4,7 @@ import { imageUrl, randomId, STEPS, type AudienceView, type Slide } from '../api
 import { useLanguage } from '../i18n';
 import { useRoom } from '../room';
 import { Logo } from '../ui/Desk';
+import { Ballot } from '../ui/Election';
 import { LegalLinks } from '../ui/LegalLinks';
 import { useShuffle } from '../ui/motion';
 
@@ -80,7 +81,7 @@ export default function Attend() {
         {problem && <p className="notice" role="alert">{t.problems[problem.reason] ?? t.problems.other}</p>}
         {view.turnout && <p className="turnoutline">{t.present(view.turnout.people, view.turnout.invited)}{view.slide && view.slide.kind !== 'CONTENT' && <strong>{slide.turnout(view.turnout.answered, view.turnout.invited)}</strong>}</p>}
         {tab === 'questions' ? <Ask view={view} send={send} />
-          : view.slide ? <Respond key={view.slide.id} slide={view.slide} mine={view.mine!} send={send} />
+          : view.slide ? <Respond key={view.slide.id} slide={view.slide} mine={view.mine!} closed={view.closed} send={send} />
           : <div className="message"><h1>{t.waiting}</h1><p>{t.waitingText}</p></div>}
       </main>
       <LegalLinks />
@@ -94,7 +95,7 @@ export default function Attend() {
 
 type Mine = NonNullable<AudienceView['mine']>;
 
-function Respond({ slide, mine, send }: { slide: Slide; mine: Mine; send: Send }) {
+function Respond({ slide, mine, closed, send }: { slide: Slide; mine: Mine; closed: boolean; send: Send }) {
   const { t: { attend: t } } = useLanguage();
   return (
     <article className="respond">
@@ -104,6 +105,7 @@ function Respond({ slide, mine, send }: { slide: Slide; mine: Mine; send: Send }
       {slide.kind === 'CONTENT' && !slide.title && !slide.text && <p>{t.look}</p>}
       {slide.kind === 'CHOICE' && <Pick slide={slide} mine={mine.picks} send={send} />}
       {slide.kind === 'SCALE' && <Rate slide={slide} mine={mine.ratings} send={send} />}
+      {slide.kind === 'ELECTION' && <Ballot slide={slide} mine={mine.ballot} closed={closed} send={(ballot) => send({ t: 'answer', slide: slide.id, ballot })}>{(sent) => <Received when={sent} />}</Ballot>}
       {slide.kind === 'WORDS' && <Write slide={slide} mine={mine.texts} send={send} max={3} />}
       {slide.kind === 'OPEN' && <Write slide={slide} mine={mine.texts} send={send} max={5} />}
     </article>
