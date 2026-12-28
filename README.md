@@ -91,5 +91,5 @@ That starts Caddy (automatic HTTPS), the app, Keycloak and Postgres. Only Caddy 
 
 ## Licence
 
-[MIT](LICENSE). The typeface Archivo has its own licence, the SIL Open Font License:
-`keycloak/themes/plenarly/login/resources/fonts/LICENSE-archivo.txt`.
+[MIT](LICENSE). The typefaces Archivo and Source Sans 3 have their own licence, the SIL Open Font
+License; both texts are in `keycloak/themes/plenarly/login/resources/fonts/`.

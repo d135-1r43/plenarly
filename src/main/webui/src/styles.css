@@ -18,7 +18,9 @@
   --wide: 'wdth' 112;
   color: var(--ink);
   background: #fff;
-  font: 400 1.0625rem/1.5 'Archivo Variable', system-ui, sans-serif;
+  font: 400 1.0625rem/1.5 'Source Sans 3 Variable', system-ui, sans-serif;
+  /* Source Sans has small lowercase letters; this brings them up to the size of Archivo's. */
+  font-size-adjust: .52;
   -webkit-text-size-adjust: 100%;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -26,6 +28,8 @@ body { margin: 0; }
 h1, h2, h3, p, ul, ol, fieldset { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 fieldset { border: 0; min-width: 0; }
+/* Archivo is for headlines, the logo and large figures; everything that is read as text is Source Sans. */
+h1, h2, h3, .logo, .bigcode, .value, .joinline strong, .asked .count, .steps li::before, .demo legend, .demo .well strong, .joinform input { font-family: 'Archivo Variable', system-ui, sans-serif; font-size-adjust: none; }
 h1, h2, h3 { font-weight: 640; line-height: 1.12; letter-spacing: -.012em; text-wrap: balance; }
 p { text-wrap: pretty; overflow-wrap: anywhere; }
 a { color: inherit; text-underline-offset: .2em; }
