@@ -44,6 +44,8 @@ services:
       PLENARLY_LEGAL_HOSTING: Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Deutschland
       PLENARLY_LEGAL_MAIL: 'Resend (Plus Five Five, Inc.), 2261 Market Street #5039, San Francisco, CA 94114, USA'
       PLENARLY_LEGAL_MAIL_IN_USA: "true"
+      # Coolify's Traefik logs every request with its IP address
+      PLENARLY_LEGAL_ACCESS_LOG: "true"
       # The contact form uses the same mail server as Keycloak, always with STARTTLS
       PLENARLY_LEGAL_CONTACT_FORM: "true"
       QUARKUS_MAILER_HOST: smtp.resend.com

@@ -34,7 +34,7 @@ export interface Report {
 }
 
 /** Who runs this installation; see LegalConfig on the server. */
-export type Operator = Record<'name' | 'address' | 'email' | 'phone' | 'representative' | 'register' | 'vatId' | 'dataProtectionOfficer' | 'hosting' | 'mail', string | null> & { mailInUsa: boolean; contactForm: boolean };
+export type Operator = Record<'name' | 'address' | 'email' | 'phone' | 'representative' | 'register' | 'vatId' | 'dataProtectionOfficer' | 'hosting' | 'mail', string | null> & { mailInUsa: boolean; contactForm: boolean; accessLog: boolean };
 
 /** Keycloak shows its pages in the language chosen here. */
 export const loginUrl = () => `/api/auth/login?ui_locales=${language()}`;

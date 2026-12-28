@@ -86,7 +86,7 @@ That starts Caddy (automatic HTTPS), the app, Keycloak and Postgres. Only Caddy 
 - **Mail:** without it, anyone can register with an address that isn't theirs, and nobody can reset a password. For a
   public site set `MAIL_ENABLED=true` and the `SMTP_*` values before the first start.
 - **Legal notice and privacy policy:** `/impressum` and `/datenschutz` show the `LEGAL_*` values from `.env`. The privacy policy
-  describes what this code does; adapt `pages/Legal.tsx` if you change that or add access logs, analytics or other services.
+  describes what this code does; adapt `pages/Legal.tsx` if you change that or add analytics or other services.
 - **Admin console:** only reachable from the server itself. Open a tunnel with
   `ssh -L 8190:localhost:8190 your-server`, then go to <http://localhost:8190/auth/admin>, user `admin`.
 - **Later changes:** `PUBLIC_URL`, `OIDC_CLIENT_SECRET` and the mail settings are copied into Keycloak when it first

@@ -13,7 +13,7 @@ public class LegalResource {
 
     /** What has not been configured is null. */
     public record Operator(String name, String address, String email, String phone, String representative, String register, String vatId,
-            String dataProtectionOfficer, String hosting, String mail, boolean mailInUsa, boolean contactForm) {
+            String dataProtectionOfficer, String hosting, String mail, boolean mailInUsa, boolean contactForm, boolean accessLog) {
     }
 
     @GET
@@ -21,6 +21,6 @@ public class LegalResource {
         return new Operator(config.name().orElse(null), config.address().orElse(null), config.email().orElse(null),
                 config.phone().orElse(null), config.representative().orElse(null), config.register().orElse(null),
                 config.vatId().orElse(null), config.dataProtectionOfficer().orElse(null), config.hosting().orElse(null),
-                config.mail().orElse(null), config.mailInUsa(), config.formAvailable());
+                config.mail().orElse(null), config.mailInUsa(), config.formAvailable(), config.accessLog());
     }
 }

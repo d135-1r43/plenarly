@@ -76,7 +76,7 @@ const German = ({ of: o }: { of: Operator }) => (
     {o.dataProtectionOfficer && <p>Datenschutzbeauftragte Person: {o.dataProtectionOfficer}</p>}
 
     <h2>Wenn Sie die Website öffnen</h2>
-    <p>Ihr Browser übermittelt dabei Ihre IP-Adresse, die aufgerufene Adresse und Angaben zu Browser und Sprache. Das ist nötig, um Ihnen die Seite zu schicken. Plenarly selbst schreibt keine Zugriffsprotokolle. Rechtsgrundlage ist unser berechtigtes Interesse, die Website sicher bereitzustellen (Art. 6 Abs. 1 Buchst. f DSGVO).</p>
+    <p>Ihr Browser übermittelt dabei Ihre IP-Adresse, die aufgerufene Adresse und Angaben zu Browser und Sprache. Das ist nötig, um Ihnen die Seite zu schicken. {o.accessLog ? 'Unser Server protokolliert diese Angaben mit dem Zeitpunkt, damit wir Fehler und Angriffe erkennen. Die Protokolle haben eine feste Höchstgröße, die ältesten Einträge werden automatisch gelöscht.' : 'Zugriffsprotokolle führen wir nicht.'} Rechtsgrundlage ist unser berechtigtes Interesse, die Website sicher bereitzustellen (Art. 6 Abs. 1 Buchst. f DSGVO).</p>
 
     <h2>Wenn Sie an einer Sitzung teilnehmen</h2>
     <p>Wir speichern Ihre Antworten, Ihre Fragen und welche Fragen Sie unterstützen, jeweils mit einer Zufallskennung. Bei Antworten und Fragen kommt der Zeitpunkt dazu. Ihr Browser erzeugt die Kennung für jede Sitzung neu. Sie sorgt dafür, dass ein Neuladen nicht doppelt zählt. Ihre IP-Adresse speichern wir nicht zu Ihren Antworten.</p>
@@ -147,7 +147,7 @@ const English = ({ of: o }: { of: Operator }) => (
     {o.dataProtectionOfficer && <p>Data protection officer: {o.dataProtectionOfficer}</p>}
 
     <h2>When you open the website</h2>
-    <p>Your browser sends your IP address, the address you open, and details about browser and language. We need this to send you the page. Plenarly itself keeps no access logs. The legal basis is our legitimate interest in providing the website securely (Art. 6(1)(f) GDPR).</p>
+    <p>Your browser sends your IP address, the address you open, and details about browser and language. We need this to send you the page. {o.accessLog ? 'Our server logs these details with the time so that we can detect errors and attacks. The logs have a fixed maximum size, and the oldest entries are deleted automatically.' : 'We keep no access logs.'} The legal basis is our legitimate interest in providing the website securely (Art. 6(1)(f) GDPR).</p>
 
     <h2>When you take part in a session</h2>
     <p>We store your answers, your questions and which questions you support, each with a random identifier. Answers and questions also carry the time. Your browser makes up a new identifier for every session. It keeps a reload from counting twice. We do not store your IP address with your answers.</p>

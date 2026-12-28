@@ -35,6 +35,7 @@ services:
       PLENARLY_LEGAL_HOSTING: ${LEGAL_HOSTING:-}
       PLENARLY_LEGAL_MAIL: ${LEGAL_MAIL:-}
       PLENARLY_LEGAL_MAIL_IN_USA: ${LEGAL_MAIL_IN_USA:-false}
+      PLENARLY_LEGAL_ACCESS_LOG: ${LEGAL_ACCESS_LOG:-false}
       # The contact form uses the same mail server as Keycloak, always with STARTTLS
       PLENARLY_LEGAL_CONTACT_FORM: ${MAIL_ENABLED:-false}
       QUARKUS_MAILER_HOST: ${SMTP_HOST:-localhost}

@@ -40,6 +40,10 @@ public interface LegalConfig {
     @WithDefault("false")
     boolean mailInUsa();
 
+    /** Whether a server in front of Plenarly keeps access logs with IP addresses; the privacy policy then says so. */
+    @WithDefault("false")
+    boolean accessLog();
+
     /** Whether the legal notice has a contact form. It needs a mail server, see quarkus.mailer.*. */
     @WithDefault("false")
     boolean contactForm();
