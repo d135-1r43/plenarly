@@ -1,0 +1,182 @@
+package de.plenarly.live;
+
+import java.net.Inet4Address;
+import java.net.NetworkInterface;
+import java.net.SocketException;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.resteasy.reactive.ResponseStatus;
+import org.jboss.resteasy.reactive.RestQuery;
+
+import de.plenarly.account.CurrentUser;
+import de.plenarly.deck.Deck;
+import de.plenarly.deck.Slide;
+import de.plenarly.deck.Wording;
+import io.quarkus.security.Authenticated;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.ws.rs.ClientErrorException;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.Response.Status;
+import jakarta.ws.rs.core.UriInfo;
+
+/** The signed-in user's sessions, running and past. */
+@Path("/api/sessions")
+@Authenticated
+public class SessionResource {
+
+    @Inject
+    CurrentUser user;
+
+    @Inject
+    SessionStore store;
+
+    @Inject
+    Rooms rooms;
+
+    @Inject
+    EntityManager em;
+
+    @ConfigProperty(name = "plenarly.public-url")
+    Optional<String> publicUrl;
+
+    public record Open(@NotNull Long deckId) {
+    }
+
+    public record Opened(Long id, String code) {
+    }
+
+    public record Summary(Long id, String title, String code, boolean running, Instant startedAt, Instant endedAt, long people) {
+    }
+
+    /** {@code joinBase} is the address participants can reach this server at. */
+    public record Desk(Long id, String title, String code, String presenterKey, boolean running, String joinBase) {
+    }
+
+    public record SlideResults(Slide slide, Results results) {
+    }
+
+    public record Asked(String text, int votes, Question.State state) {
+    }
+
+    public record Report(Long id, String title, boolean running, Instant startedAt, Instant endedAt, long people,
+            List<SlideResults> slides, List<Asked> questions) {
+    }
+
+    @POST
+    @ResponseStatus(201)
+    public Opened open(@Valid @NotNull Open request, @Context HttpHeaders headers) {
+        Deck deck = Deck.owned(request.deckId(), user.id());
+        if (!deck.ready()) {
+            throw new ClientErrorException("This presentation still has incomplete slides", Status.CONFLICT);
+        }
+        LiveSession s = store.open(user.id(), deck.displayTitle(Wording.of(headers)), deck.slides.stream().map(Slide::tidy).toList());
+        return new Opened(s.id, s.code);
+    }
+
+    @GET
+    public List<Summary> list() {
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = em.createNativeQuery("""
+                select a.session_id, count(distinct a.participant) from answer a join live_session s on s.id = a.session_id
+                where s.owner = :owner group by a.session_id""").setParameter("owner", user.id()).getResultList();
+        Map<Long, Long> people = new HashMap<>();
+        rows.forEach(r -> people.put(((Number) r[0]).longValue(), ((Number) r[1]).longValue()));
+        return LiveSession.<LiveSession> list("owner = ?1 order by startedAt desc", user.id()).stream()
+                .map(s -> new Summary(s.id, s.title, s.code, s.endedAt == null, s.startedAt, s.endedAt, people.getOrDefault(s.id, 0L)))
+                .toList();
+    }
+
+    @GET
+    @Path("/{id}")
+    public Desk get(Long id, @Context UriInfo uri) {
+        LiveSession s = LiveSession.owned(id, user.id());
+        return new Desk(s.id, s.title, s.code, s.presenterKey, s.endedAt == null, joinBase(uri));
+    }
+
+    @GET
+    @Path("/{id}/results")
+    public Report results(Long id) {
+        LiveSession s = LiveSession.owned(id, user.id());
+        List<Answer> answers = Answer.list("sessionId", id);
+        Map<String, List<Answer>> bySlide = answers.stream().collect(Collectors.groupingBy(a -> a.slideId));
+        return new Report(s.id, s.title, s.endedAt == null, s.startedAt, s.endedAt,
+                answers.stream().map(a -> a.participant).distinct().count(),
+                s.slides.stream().map(slide -> new SlideResults(slide, Results.of(slide, bySlide.getOrDefault(slide.id(), List.of())))).toList(),
+                store.questions(id).stream().map(q -> new Asked(q.question().text, q.voters().size(), q.question().state)).toList());
+    }
+
+    @GET
+    @Path("/{id}/results.csv")
+    @Produces("text/csv; charset=utf-8")
+    public Response csv(Long id, @RestQuery String lang) {
+        LiveSession s = LiveSession.owned(id, user.id());
+        String csv = CsvExport.write(s, Answer.list("sessionId = ?1 order by id", id), store.questions(id), "de".equals(lang));
+        return Response.ok(csv).header("Content-Disposition", "attachment; filename=\"plenarly-" + s.code + ".csv\"").build();
+    }
+
+    @POST
+    @Path("/{id}/end")
+    public void end(Long id) {
+        store.end(LiveSession.owned(id, user.id()).id);
+        rooms.touch(id);
+    }
+
+    @DELETE
+    @Path("/{id}")
+    public void delete(Long id) {
+        store.delete(id, user.id());
+        rooms.touch(id);
+    }
+
+    /** Phones can't open "localhost", so there they get this machine's LAN address instead. */
+    private String joinBase(UriInfo uri) {
+        if (publicUrl.isPresent()) {
+            return publicUrl.get().replaceAll("/+$", "");
+        }
+        String name = uri.getBaseUri().getHost();
+        boolean local = "localhost".equals(name) || "127.0.0.1".equals(name);
+        String host = local ? lanAddress().orElse(name) : name;
+        int port = uri.getBaseUri().getPort();
+        return uri.getBaseUri().getScheme() + "://" + host + (port > 0 ? ":" + port : "");
+    }
+
+    private static Optional<String> lanAddress() {
+        try {
+            return NetworkInterface.networkInterfaces()
+                    .filter(SessionResource::usable)
+                    .sorted(Comparator.comparingInt(NetworkInterface::getIndex))
+                    .flatMap(NetworkInterface::inetAddresses)
+                    .filter(a -> a instanceof Inet4Address && a.isSiteLocalAddress())
+                    .map(a -> a.getHostAddress())
+                    .findFirst();
+        } catch (SocketException e) {
+            return Optional.empty();
+        }
+    }
+
+    private static boolean usable(NetworkInterface n) {
+        try {
+            return n.isUp() && !n.isLoopback() && !n.isPointToPoint() && !n.isVirtual()
+                    && !n.getName().startsWith("bridge") && !n.getName().startsWith("docker");
+        } catch (SocketException e) {
+            return false;
+        }
+    }
+}

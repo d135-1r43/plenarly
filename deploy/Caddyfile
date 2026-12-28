@@ -1,0 +1,22 @@
+{$PUBLIC_URL} {
+	encode zstd gzip
+
+	# Only the sign-in pages are public. Keycloak's admin console and admin API are not, see README.md.
+	@signin path /auth/realms/* /auth/resources/*
+	handle @signin {
+		reverse_proxy keycloak:8080
+	}
+	@internal path /auth /auth/* /q /q/*
+	handle @internal {
+		respond 404
+	}
+
+	handle {
+		header {
+			X-Content-Type-Options nosniff
+			X-Frame-Options SAMEORIGIN
+			Referrer-Policy strict-origin-when-cross-origin
+		}
+		reverse_proxy app:8080
+	}
+}

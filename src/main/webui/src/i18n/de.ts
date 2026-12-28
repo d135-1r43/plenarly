@@ -1,0 +1,102 @@
+import type { Texts } from './en';
+
+const people = (n: number) => (n === 1 ? '1 Person' : `${n} Personen`);
+
+export const de: Texts = {
+  language: { label: 'Sprache', auto: 'Automatisch' },
+  nav: {
+    main: 'Hauptnavigation', decks: 'Präsentationen', sessions: 'Sitzungen', logIn: 'Anmelden', logOut: 'Abmelden', join: 'Teilnehmen', skip: 'Zum Inhalt',
+  },
+  retry: 'Prüfen Sie Ihre Verbindung und versuchen Sie es noch einmal.',
+  cancel: 'Abbrechen',
+  people,
+  kinds: {
+    CONTENT: { name: 'Inhalt', about: 'Titel, Text und ein Bild' },
+    CHOICE: { name: 'Umfrage', about: 'Auswahl aus bis zu acht Optionen' },
+    WORDS: { name: 'Wortwolke', about: 'Bis zu drei Wörter pro Person' },
+    SCALE: { name: 'Bewertung', about: 'Aussagen auf einer Skala von 1 bis 5' },
+    OPEN: { name: 'Offene Frage', about: 'Antworten in eigenen Worten' },
+  },
+  slide: {
+    untitled: 'Folie ohne Titel', option: (n) => `Option ${n}`, votes: (n) => (n === 1 ? '1 Stimme' : `${n} Stimmen`),
+    answers: (n) => (n === 1 ? '1 Antwort' : `${n} Antworten`), hidden: 'Die Ergebnisse sind noch verdeckt', noWords: 'Hier erscheinen die Wörter, sobald sie eintreffen',
+    noTexts: 'Hier erscheinen die Antworten, sobald sie eintreffen', average: (x) => `${x} im Durchschnitt`, step: (step, n) => `${step}: ${n}`,
+    remove: (text) => `„${text}“ ausblenden`,
+  },
+  home: {
+    title: 'Fragen Sie den ganzen Saal.',
+    lede: 'Plenarly bringt Live-Umfragen, Wortwolken und Publikumsfragen in Ihre Präsentation. Geantwortet wird am Smartphone, ohne App und ohne Konto.',
+    create: 'Konto erstellen', open: 'Präsentationen öffnen',
+    demo: { question: 'Wann soll die Sitzung beginnen?', options: ['Um 9 Uhr', 'Um 10 Uhr', 'Nach dem Essen'], before: 'Ein Beispielpublikum mit 72 Personen. Nehmen Sie Platz und stimmen Sie ab.', after: 'Der weiße Platz ist Ihrer. Sie können sich noch umentscheiden.' },
+    kinds: 'Was Sie fragen können',
+    kindsText: 'Jede Folie ist ein Gedanke: etwas, das Sie sagen, oder etwas, das Sie fragen. Die Ergebnisse wachsen auf der Leinwand, während die Antworten eintreffen.',
+    samples: {
+      welcome: ['Betriebsversammlung', 'Tagesordnung, Neues von den Standorten und Ihre Fragen.'], poll: ['Welches Thema kommt zuerst?', 'Neuer Schichtplan', 'Umbau von Gebäude C', 'Budget für Weiterbildung'],
+      words: ['Was macht eine gute Sitzung aus?', 'Vorbereitung', 'Tagesordnung', 'Ehrlichkeit', 'Pausen', 'Beschlüsse', 'Humor', 'Pünktlichkeit', 'Zuhören'],
+      rating: ['Wie erleben Sie das neue Büro?', 'Ich kann mich konzentrieren', 'Ich treffe die richtigen Leute', 'Der Weg lohnt sich'], low: 'Stimme nicht zu', high: 'Stimme zu',
+      open: ['Womit sollten wir aufhören?', 'Sitzungen ohne Tagesordnung', 'Denselben Bericht an drei Abteilungen schicken', 'Entscheidungen nach 17 Uhr'],
+    },
+    how: 'So läuft eine Sitzung ab',
+    steps: [
+      ['Folien schreiben', 'Mischen Sie Inhalte und Fragen. Änderungen werden beim Tippen gespeichert.'],
+      ['Code zeigen', 'Das Publikum scannt ihn oder tippt sechs Ziffern ein. Sie sehen, wie sich die Plätze füllen.'],
+      ['Über die Antworten sprechen', 'Ergebnisse erscheinen live oder bleiben verdeckt, bis Sie sie zeigen. Danach können Sie alles nachlesen und herunterladen.'],
+    ],
+    qa: 'Auch die letzte Reihe fragt mit',
+    qaText: 'Während der ganzen Sitzung können alle Fragen einreichen und die Fragen anderer unterstützen. Die gefragtesten rücken nach oben. Sie haken sie ab oder nehmen sie von der Leinwand.',
+    qaSamples: [['Bleibt die Kantine während des Umbaus geöffnet?', 34], ['Wer entscheidet über Homeoffice-Tage?', 21], ['Bekommen wir die Folien im Anschluss?', 8]],
+    privacy: 'Was mit den Antworten geschieht',
+    privacyText: [
+      'Wer teilnimmt, gibt weder Namen noch E-Mail-Adresse an. Der Browser denkt sich eine Zufallszahl aus, damit ein Neuladen nicht doppelt zählt.',
+      'Nur das Konto der vortragenden Person kann die Ergebnisse öffnen. Im Export sind die Personen ab 1 durchnummeriert.',
+      'Wer eine Sitzung löscht, löscht auch ihre Antworten, Fragen und Stimmen.',
+    ],
+    finale: 'Ihre nächste Sitzung hat etwas zu sagen.',
+  },
+  join: { title: 'An einer Sitzung teilnehmen', code: 'Code auf der Leinwand', submit: 'Teilnehmen', unknown: 'Mit diesem Code läuft keine Sitzung. Vergleichen Sie ihn mit der Leinwand.' },
+  decks: {
+    create: 'Neue Präsentation', none: 'Noch keine Präsentationen', noneText: 'Beginnen Sie mit einer Umfrage oder einer kurzen Begrüßung. Sobald die erste Folie fertig ist, können Sie präsentieren.',
+    name: 'Titel', slides: 'Folien', edited: 'Zuletzt bearbeitet', actions: 'Aktionen', untitled: 'Unbenannte Präsentation', incomplete: 'Unvollständig',
+    finishFirst: 'Stellen Sie zuerst die unvollständigen Folien fertig', present: 'Präsentieren', duplicate: 'Duplizieren', remove: 'Löschen',
+    sure: (title) => `„${title}“ löschen?`, sureText: 'Die Folien lassen sich nicht wiederherstellen. Ergebnisse früherer Sitzungen bleiben erhalten.',
+    failed: { load: 'Ihre Präsentationen konnten nicht geladen werden.', create: 'Die Präsentation konnte nicht angelegt werden.', duplicate: 'Die Präsentation konnte nicht dupliziert werden.', remove: 'Die Präsentation konnte nicht gelöscht werden.', open: 'Die Sitzung konnte nicht gestartet werden.' },
+  },
+  editor: {
+    title: 'Titel der Präsentation', slides: 'Folien', add: 'Folie hinzufügen', preview: 'Vorschau', settings: 'Einstellungen der Folie', heading: 'Titel', question: 'Frage', text: 'Text', more: 'Erläuterung (optional)',
+    image: 'Bild', addImage: 'Bild auswählen', removeImage: 'Bild entfernen', uploading: 'Wird hochgeladen…', tooBig: 'Das Bild ist größer als 5 MB. Wählen Sie ein kleineres.',
+    wrongType: 'Diese Datei lässt sich nicht verwenden. Wählen Sie PNG, JPEG, WebP oder GIF.', uploadFailed: 'Das Bild konnte nicht hochgeladen werden.',
+    options: 'Optionen', statements: 'Aussagen', addOption: 'Option hinzufügen', addStatement: 'Aussage hinzufügen', removeOption: (n) => `${n} entfernen`,
+    multiple: 'Mehrere Optionen dürfen gewählt werden', hideResults: 'Ergebnisse verdecken, bis ich sie zeige', low: 'Beschriftung für 1', high: 'Beschriftung für 5',
+    up: 'Nach oben', down: 'Nach unten', duplicate: 'Duplizieren', remove: 'Löschen', removed: 'Folie gelöscht.', undo: 'Rückgängig',
+    empty: 'Diese Präsentation hat noch keine Folien.', saved: 'Gespeichert', saving: 'Wird gespeichert…', unsaved: 'Nicht gespeichert.',
+    conflict: 'Diese Präsentation wurde in einem anderen Fenster geändert. Beim Neuladen erhalten Sie jene Fassung; Ihre letzten Änderungen hier gehen verloren.', reload: 'Neu laden',
+    unfinished: (n) => (n === 1 ? '1 Folie ist unfertig' : `${n} Folien sind unfertig`), missing: 'Unfertig', gone: 'Diese Präsentation gibt es nicht, oder sie gehört zu einem anderen Konto.', back: 'Zu Ihren Präsentationen',
+  },
+  present: {
+    joinAt: 'Teilnehmen unter', code: 'Code', qr: 'QR-Code zum Teilnehmen', seated: (n) => (n === 0 ? 'Noch ist niemand da' : `${people(n)} im Saal`),
+    start: 'Starten', previous: 'Vorherige Folie', next: 'Nächste Folie', lobby: 'Beitrittsseite', reveal: 'Ergebnisse zeigen', conceal: 'Ergebnisse verdecken', questions: 'Fragen', fullscreen: 'Vollbild',
+    end: 'Sitzung beenden', sure: 'Diese Sitzung beenden?', sureText: 'Die Smartphones werden getrennt und der Code gilt nicht mehr. Die Ergebnisse sind gespeichert.', confirm: 'Sitzung beenden',
+    offline: 'Keine Verbindung. Es wird neu verbunden…', noQuestions: 'Noch keine Fragen. Das Publikum kann sie am Smartphone stellen.', closed: 'Das Publikum kann gerade keine Fragen einreichen.',
+    acceptQuestions: 'Neue Fragen annehmen', answered: 'Als beantwortet markieren', reopen: 'Als offen markieren', hide: 'Ausblenden', close: 'Fragen schließen', done: 'Beantwortet',
+    keys: 'Tasten: Pfeile zum Blättern, R Ergebnisse, Q Fragen, F Vollbild', gone: 'Diese Sitzung gibt es nicht, oder sie gehört zu einem anderen Konto.', back: 'Zu Ihren Sitzungen',
+  },
+  attend: {
+    waiting: 'Sie sind dabei', waitingText: 'Hier erscheint die erste Folie, sobald es losgeht.', look: 'Schauen Sie auf die Leinwand.', slide: 'Folie', questions: 'Fragen',
+    pickOne: 'Wählen Sie eine Option', pickMany: 'Wählen Sie beliebig viele Optionen', send: 'Senden', change: 'Antwort ändern', sent: 'Ihre Antwort ist angekommen. Sie können sie noch ändern.', sentText: 'Gesendet',
+    word: 'Ihr Wort', wordsLeft: (n) => (n === 1 ? 'Noch 1 Wort möglich' : `Noch ${n} Wörter möglich`), wordsDone: 'Sie haben alle Ihre Wörter gesendet.',
+    answer: 'Ihre Antwort', textsLeft: (n) => (n === 1 ? 'Noch 1 Antwort möglich' : `Noch ${n} Antworten möglich`), textsDone: 'Sie haben alle Ihre Antworten gesendet.',
+    ask: 'Ihre Frage', askHint: 'Alle können sie lesen, ohne Namen.', submitQuestion: 'Frage senden', noQuestions: 'Bisher hat niemand etwas gefragt.', closed: 'Neue Fragen sind gerade nicht möglich.',
+    support: 'Unterstützen', supported: 'Unterstützt', yours: 'Von Ihnen', done: 'Beantwortet', offline: 'Keine Verbindung. Es wird neu verbunden…',
+    ended: 'Die Sitzung ist beendet', endedText: 'Vielen Dank fürs Mitmachen.', noSession: 'Diese Sitzung läuft nicht', noSessionText: 'Vielleicht ist sie vorbei, oder der Code stimmt nicht. Vergleichen Sie ihn mit der Leinwand.', other: 'Anderen Code eingeben',
+    problems: {
+      'moved-on': 'Die Präsentation ist schon weiter. Ihre Antwort kam zu spät.', limit: 'Mehr ist nicht möglich.', 'questions-closed': 'Neue Fragen sind gerade nicht möglich.',
+      'too-fast': 'Das war zu schnell. Warten Sie ein paar Sekunden.', other: 'Das hat nicht geklappt. Versuchen Sie es noch einmal.',
+    },
+  },
+  sessions: {
+    none: 'Noch keine Sitzungen', noneText: 'Wenn Sie präsentieren, finden Sie hier die Ergebnisse.', toDecks: 'Zu Ihren Präsentationen', name: 'Präsentation', started: 'Beginn', people: 'Teilgenommen', running: 'Läuft',
+    results: 'Ergebnisse', resume: 'Weiter präsentieren', remove: 'Löschen', sure: (title) => `„${title}“ löschen?`, sureText: 'Alle Antworten, Fragen und Stimmen dieser Sitzung werden endgültig gelöscht.',
+    failed: { load: 'Ihre Sitzungen konnten nicht geladen werden.', remove: 'Die Sitzung konnte nicht gelöscht werden.' },
+  },
+  report: { csv: 'CSV herunterladen', questions: 'Fragen aus dem Publikum', noQuestions: 'Niemand hat eine Frage gestellt.', answered: 'Beantwortet', hidden: 'Ausgeblendet', slide: (n) => `Folie ${n}`, tookPart: (n) => `${people(n)} ${n === 1 ? 'hat' : 'haben'} teilgenommen`, gone: 'Diese Ergebnisse gibt es nicht, oder sie gehören zu einem anderen Konto.' },
+};

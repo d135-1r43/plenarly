@@ -1,0 +1,95 @@
+package de.plenarly;
+
+import static de.plenarly.Api.as;
+import static de.plenarly.Api.create;
+import static de.plenarly.Api.deck;
+import static de.plenarly.Api.slide;
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.http.ContentType;
+
+@QuarkusTest
+class DeckResourceTest {
+
+    private static final byte[] PNG = { (byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10 };
+
+    @BeforeEach
+    void emptyShelves() {
+        for (String user : List.of("alice", "bob")) {
+            List<Integer> ids = as(user).get("/api/decks").path("id");
+            ids.forEach(id -> as(user).delete("/api/decks/" + id).then().statusCode(204));
+        }
+    }
+
+    @Test
+    void savesCopiesAndDeletes() {
+        int id = create("alice", deck("Mine", slide("a", "CHOICE", "Tea?", "Yes", "No")));
+        as("alice").body(deck("Renamed", slide("a", "OPEN", "Why?")).encode()).put("/api/decks/" + id).then().statusCode(200)
+                .body("title", is("Renamed")).body("version", is(1)).body("slides[0].kind", is("OPEN"));
+        as("alice").header("Accept-Language", "de").post("/api/decks/" + id + "/copy").then().statusCode(201)
+                .body("title", is("Renamed (Kopie)"));
+        as("alice").delete("/api/decks/" + id).then().statusCode(204);
+        as("alice").get("/api/decks").then().body("title", contains("Renamed (Kopie)"));
+    }
+
+    @Test
+    void nobodyReachesSomeoneElsesDeck() {
+        int id = create("alice", deck("Secret", slide("a", "OPEN", "Why?")));
+        as("bob").get("/api/decks").then().body("$", hasSize(0));
+        as("bob").get("/api/decks/" + id).then().statusCode(404);
+        as("bob").body(deck("Stolen").encode()).put("/api/decks/" + id).then().statusCode(404);
+        as("bob").post("/api/decks/" + id + "/copy").then().statusCode(404);
+        as("bob").delete("/api/decks/" + id).then().statusCode(404);
+        as("bob").body("{\"deckId\":" + id + "}").post("/api/sessions").then().statusCode(404);
+        as("alice").get("/api/decks/" + id).then().body("title", is("Secret"));
+    }
+
+    @Test
+    void visitorsMustSignIn() {
+        given().get("/api/decks").then().statusCode(401);
+        given().get("/api/sessions").then().statusCode(401);
+        given().get("/api/me").then().statusCode(401);
+        given().contentType("application/octet-stream").body(PNG).post("/api/images").then().statusCode(401);
+        as("alice").get("/api/me").then().body("username", is("alice"));
+    }
+
+    @Test
+    void aStaleEditorCannotOverwriteNewerChanges() {
+        int id = create("alice", deck("v0"));
+        as("alice").body(deck("v1").encode()).put("/api/decks/" + id).then().statusCode(200);
+        as("alice").body(deck("stale").encode()).put("/api/decks/" + id).then().statusCode(409);
+    }
+
+    @Test
+    void halfWrittenDecksAreSavedButCannotBePresented() {
+        int id = create("alice", deck("", slide("a", "CHOICE", "Tea?", "Yes", "")));
+        as("alice").get("/api/decks").then().body("ready", contains(false));
+        as("alice").body("{\"deckId\":" + id + "}").post("/api/sessions").then().statusCode(409);
+    }
+
+    @Test
+    void brokenDecksAreRejected() {
+        as("alice").body(deck("x", slide("a", "OPEN", "?"), slide("a", "OPEN", "?")).encode()).post("/api/decks").then().statusCode(400);
+        as("alice").body(deck("x", slide("not valid!", "OPEN", "?")).encode()).post("/api/decks").then().statusCode(400);
+        as("alice").body(deck("x".repeat(101)).encode()).post("/api/decks").then().statusCode(400);
+    }
+
+    @Test
+    void imagesAreRecognisedByTheirContent() {
+        String id = given().auth().preemptive().basic("alice", "alice").contentType("application/octet-stream").body(PNG)
+                .post("/api/images").then().statusCode(201).extract().path("id");
+        given().get("/api/images/" + id).then().statusCode(200).contentType("image/png").header("X-Content-Type-Options", "nosniff");
+        given().auth().preemptive().basic("alice", "alice").contentType("application/octet-stream")
+                .body("<svg onload='alert(1)'/>".getBytes()).post("/api/images").then().statusCode(415);
+        given().auth().preemptive().basic("alice", "alice").contentType(ContentType.JSON).body("{}").post("/api/images").then().statusCode(415);
+    }
+}

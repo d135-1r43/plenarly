@@ -1,0 +1,296 @@
+package de.plenarly.live;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
+
+import org.jboss.logging.Logger;
+
+import de.plenarly.deck.Slide;
+import de.plenarly.live.SessionStore.Asked;
+import de.plenarly.live.SessionStore.Refused;
+import de.plenarly.live.SessionStore.Snapshot;
+import io.quarkus.websockets.next.WebSocketConnection;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Who is connected to which session. Nothing in here is worth keeping: after a restart browsers reconnect and get everything
+ * from the database again. Connections are only known to this process, so the app runs as a single instance.
+ */
+@ApplicationScoped
+public class Rooms {
+
+    private static final Logger LOG = Logger.getLogger(Rooms.class);
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    private static final Pattern PARTICIPANT = Pattern.compile("[0-9a-f-]{36}");
+    /** Changes within this time reach the screens together, however many people answer at once. */
+    private static final int BUNDLE_MS = 150;
+    private static final int MAX_MESSAGES = 60;
+    private static final long WINDOW_NANOS = TimeUnit.SECONDS.toNanos(10);
+
+    @Inject
+    SessionStore store;
+
+    private final Map<String, Client> clients = new ConcurrentHashMap<>();
+    private final Map<Long, Room> rooms = new ConcurrentHashMap<>();
+    private ScheduledExecutorService timer;
+
+    private static class Room {
+        final Map<String, Client> clients = new ConcurrentHashMap<>();
+        final AtomicBoolean dirty = new AtomicBoolean();
+    }
+
+    private static class Client {
+        final WebSocketConnection connection;
+        final Long session;
+        /** Null for the presenter. */
+        final String participant;
+        String lastSent;
+
+        Client(WebSocketConnection connection, Long session, String participant) {
+            this.connection = connection;
+            this.session = session;
+            this.participant = participant;
+        }
+    }
+
+    /** Slows down scripts; people never get near the limit. */
+    static class Pace {
+        private long since = System.nanoTime();
+        private int messages;
+
+        synchronized boolean tooFast() {
+            long now = System.nanoTime();
+            if (now - since > WINDOW_NANOS) {
+                since = now;
+                messages = 0;
+            }
+            return ++messages > MAX_MESSAGES;
+        }
+    }
+
+    record Problem(String t, String reason) {
+    }
+
+    record Ended(String t) {
+    }
+
+    record Asking(Long id, String text, int votes, boolean answered, boolean voted, boolean mine) {
+    }
+
+    /** What this participant has already answered to the current slide. */
+    record Mine(List<Integer> picks, List<Integer> ratings, List<String> texts) {
+    }
+
+    /** {@code results} are missing while they are hidden, so they can't show up on the big screen by accident. */
+    record PresenterView(String t, String title, String code, int index, int total, Slide slide, boolean revealed, long answered,
+            Results results, int people, boolean qaOpen, List<Asking> questions) {
+    }
+
+    record AudienceView(String t, String title, int index, int total, Slide slide, Mine mine, boolean qaOpen, List<Asking> questions) {
+    }
+
+    @PostConstruct
+    void start() {
+        timer = Executors.newScheduledThreadPool(4, Thread.ofPlatform().name("plenarly-rooms-", 0).daemon().factory());
+        timer.scheduleWithFixedDelay(this::endForgotten, 1, 60, TimeUnit.MINUTES);
+    }
+
+    @PreDestroy
+    void stop() {
+        timer.shutdownNow();
+    }
+
+    void message(WebSocketConnection connection, String code, ClientMessage m) {
+        if (m.t() == null) {
+            throw new Refused("bad-message");
+        }
+        switch (m.t()) {
+            case "present", "join" -> enter(connection, code, m);
+            default -> {
+                Client client = clients.get(connection.id());
+                if (client == null) {
+                    throw new Refused("bad-message");
+                }
+                if (client.participant == null) {
+                    steer(client.session, m);
+                } else {
+                    takePart(client.session, client.participant, m);
+                }
+                touch(client.session);
+            }
+        }
+    }
+
+    private void enter(WebSocketConnection connection, String code, ClientMessage m) {
+        LiveSession session = store.running(code);
+        if (session == null) {
+            throw new Refused("no-session");
+        }
+        boolean presenter = "present".equals(m.t());
+        if (presenter ? !same(session.presenterKey, m.key()) : m.participant() == null || !PARTICIPANT.matcher(m.participant()).matches()) {
+            throw new Refused(presenter ? "not-presenter" : "bad-message");
+        }
+        Client client = new Client(connection, session.id, presenter ? null : m.participant());
+        clients.put(connection.id(), client);
+        rooms.compute(session.id, (id, room) -> {
+            Room r = room == null ? new Room() : room;
+            r.clients.put(connection.id(), client);
+            return r;
+        });
+        if (connection.isClosed()) {
+            left(connection);
+        }
+        touch(session.id);
+    }
+
+    private static boolean same(String key, String guess) {
+        return guess != null && MessageDigest.isEqual(key.getBytes(StandardCharsets.UTF_8), guess.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void steer(Long session, ClientMessage m) {
+        switch (m.t()) {
+            case "go" -> store.go(session, need(m.index()));
+            case "reveal" -> store.reveal(session, need(m.on()));
+            case "qa" -> store.openQuestions(session, need(m.on()));
+            case "mark" -> store.mark(session, need(m.id()), need(m.state()));
+            case "hide-text" -> store.hideText(session, need(m.id()));
+            case "hide-word" -> store.hideWord(session, need(m.slide()), need(m.text()));
+            case "end" -> store.end(session);
+            default -> throw new Refused("bad-message");
+        }
+    }
+
+    private void takePart(Long session, String participant, ClientMessage m) {
+        switch (m.t()) {
+            case "answer" -> store.answer(session, participant, m);
+            case "ask" -> store.ask(session, participant, m.text());
+            case "vote" -> store.vote(session, participant, need(m.id()), need(m.on()));
+            default -> throw new Refused("bad-message");
+        }
+    }
+
+    private static <T> T need(T value) {
+        if (value == null) {
+            throw new Refused("bad-message");
+        }
+        return value;
+    }
+
+    void left(WebSocketConnection connection) {
+        Client client = clients.remove(connection.id());
+        if (client != null) {
+            rooms.computeIfPresent(client.session, (id, room) -> {
+                room.clients.remove(connection.id());
+                return room.clients.isEmpty() ? null : room;
+            });
+            touch(client.session);
+        }
+    }
+
+    /** Something about this session changed: everybody connected gets the news shortly. */
+    public void touch(Long session) {
+        Room room = rooms.get(session);
+        if (room != null && room.dirty.compareAndSet(false, true)) {
+            timer.schedule(() -> refresh(session, room), BUNDLE_MS, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private void endForgotten() {
+        try {
+            store.endForgotten().forEach(this::touch);
+        } catch (RuntimeException e) {
+            LOG.error("Could not end forgotten sessions", e);
+        }
+    }
+
+    private void refresh(Long session, Room room) {
+        synchronized (room) {
+            // First, so that a change during the refresh starts another one
+            room.dirty.set(false);
+            try {
+                Snapshot now = store.snapshot(session);
+                List<Client> all = new ArrayList<>(room.clients.values());
+                if (now == null) {
+                    all.forEach(c -> send(c, new Ended("ended")));
+                    return;
+                }
+                int people = (int) all.stream().filter(c -> c.participant != null).map(c -> c.participant).distinct().count();
+                PresenterView presenter = presenterView(now, people);
+                for (Client c : all) {
+                    send(c, c.participant == null ? presenter : audienceView(now, c.participant));
+                }
+            } catch (RuntimeException e) {
+                LOG.errorf(e, "Could not refresh session %d", session);
+            }
+        }
+    }
+
+    private static PresenterView presenterView(Snapshot now, int people) {
+        LiveSession s = now.session();
+        Slide slide = s.slide();
+        boolean visible = slide != null && s.resultsVisible(slide);
+        Results results = slide == null ? null : Results.of(slide, now.answers());
+        return new PresenterView("presenter", s.title, s.code, s.slideIndex, s.slides.size(), slide, visible,
+                results == null ? 0 : results.people(), visible ? results : null, people, s.qaOpen, questions(now, null));
+    }
+
+    private static AudienceView audienceView(Snapshot now, String participant) {
+        LiveSession s = now.session();
+        Slide slide = s.slide();
+        return new AudienceView("audience", s.title, s.slideIndex, s.slides.size(), slide, slide == null ? null : mine(now, slide, participant),
+                s.qaOpen, questions(now, participant));
+    }
+
+    private static Mine mine(Snapshot now, Slide slide, String participant) {
+        List<Answer> own = now.answers().stream().filter(a -> a.participant.equals(participant)).toList();
+        List<Integer> ratings = new ArrayList<>();
+        if (slide.kind() == Slide.Kind.SCALE) {
+            for (int i = 0; i < slide.options().size(); i++) {
+                int item = i;
+                ratings.add(own.stream().filter(a -> a.item == item).map(a -> a.amount).findFirst().orElse(null));
+            }
+        }
+        return new Mine(slide.kind() == Slide.Kind.CHOICE ? own.stream().map(a -> a.item).sorted().toList() : List.of(), ratings,
+                own.stream().filter(a -> a.text != null).map(a -> a.text).toList());
+    }
+
+    private static List<Asking> questions(Snapshot now, String participant) {
+        return now.questions().stream().filter(a -> a.question().state != Question.State.HIDDEN)
+                .map(a -> new Asking(a.question().id, a.question().text, a.voters().size(), a.question().state == Question.State.ANSWERED,
+                        participant != null && a.voters().contains(participant), a.question().participant.equals(participant)))
+                .toList();
+    }
+
+    /** Only called while holding the room, which keeps messages in order. */
+    private static void send(Client client, Object message) {
+        String json = MAPPER.writeValueAsString(message);
+        if (!json.equals(client.lastSent)) {
+            client.lastSent = json;
+            send(client.connection, json);
+        }
+    }
+
+    static void refuse(WebSocketConnection connection, String reason) {
+        send(connection, MAPPER.writeValueAsString(new Problem("problem", reason)));
+    }
+
+    private static void send(WebSocketConnection connection, String json) {
+        if (connection.isOpen()) {
+            connection.sendText(json).subscribe().with(ok -> {
+            }, e -> LOG.debugf("Could not reach %s: %s", connection.id(), e.getMessage()));
+        }
+    }
+}

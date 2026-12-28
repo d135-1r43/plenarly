@@ -1,0 +1,175 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { QRCodeSVG } from 'qrcode.react';
+import { api, ApiError, signInAgain, spaced, type PresenterDesk, type PresenterView } from '../api';
+import { useLanguage } from '../i18n';
+import { useRoom } from '../room';
+import { Confirm } from '../ui/Desk';
+import { arrivals, Hall } from '../ui/Hall';
+import { SlideView } from '../ui/SlideView';
+
+/** The big screen. It is also where the presenter steers, by keyboard, clicker or the bar at the bottom. */
+export default function Present() {
+  const { id = '' } = useParams();
+  const go = useNavigate();
+  const { t: { present: t } } = useLanguage();
+  const [desk, setDesk] = useState<PresenterDesk | null>(null);
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    api.session(id).then((d) => (d.running ? setDesk(d) : go(`/sessions/${id}`, { replace: true })), (e) => {
+      if (e instanceof ApiError && e.signedOut) signInAgain();
+      else setGone(true);
+    });
+  }, [id, go]);
+  const hello = useMemo(() => (desk ? { t: 'present', key: desk.presenterKey } : null), [desk]);
+  const { view, ended, online, send } = useRoom<PresenterView>(desk?.code, hello);
+  useEffect(() => { if (ended) go(`/sessions/${id}`, { replace: true }); }, [ended, id, go]);
+
+  if (gone) return <main className="stage lonely"><h1>{t.gone}</h1><Link className="btn gold" to="/sessions">{t.back}</Link></main>;
+  if (!desk || !view) return <main className="stage" />;
+  return <Stage desk={desk} view={view} online={online} send={send} />;
+}
+
+function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: PresenterView; online: boolean; send: (m: object) => boolean }) {
+  const { t: { present: t }, n } = useLanguage();
+  const [asking, setAsking] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const idle = useIdle();
+  const { index, total, slide } = view;
+  // Quick key presses count from where the last one led, not from what the server has confirmed
+  const target = useRef(index);
+  useEffect(() => { target.current = index; }, [index]);
+
+  const turn = useCallback((by: number) => {
+    const next = Math.max(-1, Math.min(total - 1, target.current + by));
+    if (next !== target.current && send({ t: 'go', index: next })) target.current = next;
+  }, [send, total]);
+  const reveal = useCallback(() => { if (slide?.hideResults) send({ t: 'reveal', on: !view.revealed }); }, [send, slide, view.revealed]);
+
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || ending) return;
+      const on = e.target as HTMLElement;
+      if (on.closest('input, textarea, select') && !['PageUp', 'PageDown'].includes(e.key)) return;
+      if (on.closest('button, a') && [' ', 'Enter'].includes(e.key)) return;
+      const action = {
+        ArrowRight: () => turn(1), PageDown: () => turn(1), ' ': () => turn(1), Enter: () => turn(1), ArrowLeft: () => turn(-1), PageUp: () => turn(-1),
+        r: reveal, q: () => setAsking((a) => !a), f: fullscreen,
+      }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (action) {
+        e.preventDefault();
+        action();
+      }
+    };
+    addEventListener('keydown', press);
+    return () => removeEventListener('keydown', press);
+  }, [turn, reveal, ending]);
+
+  const address = desk.joinBase.replace(/^https?:\/\//, '');
+  const open = view.questions.filter((q) => !q.answered).length;
+  return (
+    <main className={`stage ${idle && !ending ? 'idle' : ''} ${asking ? 'asking' : ''}`}>
+      <header className="stagehead">
+        <span className="stagetitle">{view.title}</span>
+        {slide && <span className="joinline">{address}/join <strong>{spaced(view.code)}</strong></span>}
+      </header>
+
+      <div className="stagebody">
+        {slide
+          ? <div className="screen" key={slide.id}><div className="screen-inner">
+              <SlideView slide={slide} results={view.results} answered={view.answered}
+                onHide={(what) => send('id' in what ? { t: 'hide-text', id: what.id } : { t: 'hide-word', slide: slide.id, text: what.word })} />
+            </div></div>
+          : <Lobby view={view} address={address} url={`${desk.joinBase}/s/${view.code}`} />}
+        {asking && <Questions view={view} send={send} onClose={() => setAsking(false)} />}
+      </div>
+
+      {!online && <p className="offline" role="alert">{t.offline}</p>}
+      <footer className="controls" title={t.keys}>
+        <button type="button" className="btn dark icon" disabled={index < 0} aria-label={index === 0 ? t.lobby : t.previous} title={index === 0 ? t.lobby : t.previous} onClick={() => turn(-1)}><Arrow back /></button>
+        <span className="position">{index < 0 ? t.lobby : `${n(index + 1)} / ${n(total)}`}</span>
+        {index < 0
+          ? <button type="button" className="btn gold" onClick={() => turn(1)}>{t.start}</button>
+          : <button type="button" className="btn dark icon" disabled={index >= total - 1} aria-label={t.next} title={t.next} onClick={() => turn(1)}><Arrow /></button>}
+        {slide?.hideResults && slide.kind !== 'CONTENT' && <button type="button" className={`btn ${view.revealed ? 'dark' : 'gold'}`} onClick={reveal}>{view.revealed ? t.conceal : t.reveal}</button>}
+        <span className="gap" />
+        <span className="position">{t.seated(view.people)}</span>
+        <button type="button" className="btn dark" aria-expanded={asking} onClick={() => setAsking(!asking)}>{t.questions}{open > 0 && <b className="badge">{n(open)}</b>}</button>
+        <button type="button" className="btn dark" onClick={fullscreen}>{t.fullscreen}</button>
+        <button type="button" className="btn dark" onClick={() => setEnding(true)}>{t.end}</button>
+      </footer>
+      {ending && <Confirm title={t.sure} text={t.sureText} action={t.confirm} onClose={() => setEnding(false)} onConfirm={() => send({ t: 'end' })} />}
+    </main>
+  );
+}
+
+function Lobby({ view, address, url }: { view: PresenterView; address: string; url: string }) {
+  const { t: { present: t } } = useLanguage();
+  // There is always some room left
+  const seats = Math.max(70, Math.ceil((view.people * 1.2) / 35) * 35);
+  const place = useMemo(() => arrivals(seats), [seats]);
+  return (
+    <div className="lobby">
+      <div className="invite">
+        <div className="qr"><QRCodeSVG value={url} size={512} marginSize={2} title={t.qr} /></div>
+        <p>{t.joinAt} <strong>{address}/join</strong></p>
+        <p className="bigcode" aria-label={`${t.code} ${view.code}`}>{spaced(view.code)}</p>
+      </div>
+      <Hall total={seats} seatClass={(i) => (place[i] < view.people ? 'taken' : 'free')} label={t.seated(view.people)}><span>{t.seated(view.people)}</span></Hall>
+    </div>
+  );
+}
+
+function Questions({ view, send, onClose }: { view: PresenterView; send: (m: object) => boolean; onClose: () => void }) {
+  const { t: { present: t, slide }, n } = useLanguage();
+  const mark = (id: number, state: string) => send({ t: 'mark', id, state });
+  return (
+    <aside className="questions" aria-label={t.questions}>
+      <div className="questionshead"><h2>{t.questions}</h2><button type="button" className="btn dark" onClick={onClose}>{t.close}</button></div>
+      <label className="check"><input type="checkbox" checked={view.qaOpen} onChange={(e) => send({ t: 'qa', on: e.target.checked })} />{t.acceptQuestions}</label>
+      {!view.questions.length && <p className="faint">{view.qaOpen ? t.noQuestions : t.closed}</p>}
+      <ul className="asked">
+        {view.questions.map((q) => (
+          <li key={q.id} className={q.answered ? 'done' : ''}>
+            <span className="count" aria-label={slide.votes(q.votes)}>{n(q.votes)}</span>
+            <div>
+              <p>{q.text}{q.answered && <span className="tag">{t.done}</span>}</p>
+              <div className="moderate">
+                <button type="button" onClick={() => mark(q.id, q.answered ? 'OPEN' : 'ANSWERED')}>{q.answered ? t.reopen : t.answered}</button>
+                <button type="button" onClick={() => mark(q.id, 'HIDDEN')}>{t.hide}</button>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
+const Arrow = ({ back }: { back?: boolean }) => <svg viewBox="0 0 10 10" aria-hidden="true"><path d={back ? 'M6.5 1.5L3 5l3.5 3.5' : 'M3.5 1.5L7 5 3.5 8.5'} /></svg>;
+
+function fullscreen() {
+  (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch(() => {});
+}
+
+/** In full screen the controls step aside until the mouse moves. */
+function useIdle() {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const wake = () => {
+      setIdle(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => setIdle(!!document.fullscreenElement), 3000);
+    };
+    const events = ['pointermove', 'pointerdown', 'focusin'];
+    events.forEach((e) => addEventListener(e, wake));
+    document.addEventListener('fullscreenchange', wake);
+    return () => {
+      clearTimeout(timer);
+      events.forEach((e) => removeEventListener(e, wake));
+      document.removeEventListener('fullscreenchange', wake);
+    };
+  }, []);
+  return idle;
+}

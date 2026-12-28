@@ -1,0 +1,137 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { KINDS, loginUrl, registerUrl, type Kind, type Results, type Slide } from '../api';
+import { useLanguage, type Texts } from '../i18n';
+import { Logo, wasSignedIn } from '../ui/Desk';
+import { Hall } from '../ui/Hall';
+import { LanguageSelect } from '../ui/LanguageSelect';
+import { EMPTY, SlideView } from '../ui/SlideView';
+
+/** Votes of the example audience in the hero. */
+const VOTES = [21, 33, 18];
+const SEATS = 90;
+
+export default function Home() {
+  const { t: { home: t, nav, kinds }, t: all, n } = useLanguage();
+  const [kind, setKind] = useState<Kind>('CHOICE');
+  const start = wasSignedIn()
+    ? <Link className="btn gold big" to="/decks">{t.open}</Link>
+    : <a className="btn gold big" href={registerUrl()}>{t.create}</a>;
+  const sample = specimen(kind, all);
+  return (
+    <div className="landing">
+      <a className="skip" href="#content">{nav.skip}</a>
+      <div className="stagefront">
+        <header className="sitenav">
+          <Logo />
+          <nav aria-label={nav.main}>
+            <LanguageSelect />
+            <Link to="/join">{nav.join}</Link>
+            {!wasSignedIn() && <a href={loginUrl()}>{nav.logIn}</a>}
+          </nav>
+        </header>
+        <section className="hero" id="content">
+          <div className="pitch">
+            <h1>{t.title}</h1>
+            <p>{t.lede}</p>
+            {start}
+          </div>
+          <Vote />
+        </section>
+      </div>
+
+      <section className="band">
+        <div className="intro">
+          <h2>{t.kinds}</h2>
+          <p>{t.kindsText}</p>
+        </div>
+        <div className="showcase">
+          <div className="picker">
+            {KINDS.map((k) => (
+              <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)}><strong>{kinds[k].name}</strong><span>{kinds[k].about}</span></button>
+            ))}
+          </div>
+          <div className="screen" key={kind}><div className="screen-inner"><SlideView slide={sample.slide} results={sample.results} /></div></div>
+        </div>
+      </section>
+
+      <section className="band tinted">
+        <div className="intro"><h2>{t.how}</h2></div>
+        <ol className="steps">{t.steps.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}</ol>
+      </section>
+
+      <section className="band pair">
+        <div className="intro">
+          <h2>{t.qa}</h2>
+          <p>{t.qaText}</p>
+        </div>
+        <ul className="asked">
+          {t.qaSamples.map(([text, votes]) => <li key={text}><span className="count" aria-label={all.slide.votes(votes)}>{n(votes)}</span><p>{text}</p></li>)}
+        </ul>
+      </section>
+
+      <section className="band pair ruled">
+        <div className="intro"><h2>{t.privacy}</h2></div>
+        <ul className="facts">{t.privacyText.map((text) => <li key={text}>{text}</li>)}</ul>
+      </section>
+
+      <footer className="finale">
+        <h2>{t.finale}</h2>
+        {start}
+      </footer>
+    </div>
+  );
+}
+
+/** The hero is the product: visitors vote, and their seat changes colour. */
+function Vote() {
+  const { t: { home: { demo }, slide }, n } = useLanguage();
+  const [mine, setMine] = useState<number | null>(null);
+  const votes = VOTES.map((v, i) => v + (mine === i ? 1 : 0));
+  const total = votes.reduce((a, b) => a + b, 0);
+  const ends = votes.map((_, i) => votes.slice(0, i + 1).reduce((a, b) => a + b, 0));
+  const seat = (i: number) => {
+    const group = ends.findIndex((end) => i < end);
+    if (group < 0) return 'free';
+    // The visitor sits at the edge of their group
+    return `vote${group} ${mine === group && i === ends[group] - 1 ? 'you' : ''}`;
+  };
+  return (
+    <div className="demo">
+      <Hall total={SEATS} seatClass={seat} label={demo.options.map((o, i) => `${o}: ${slide.votes(votes[i])}`).join(', ')}>
+        <strong>{n(total)}</strong><span>{slide.votes(total).replace(/^\S+ /, '')}</span>
+      </Hall>
+      <fieldset>
+        <legend>{demo.question}</legend>
+        <div className="ballot">
+          {demo.options.map((option, i) => (
+            <button key={option} type="button" aria-pressed={mine === i} onClick={() => setMine(i)}>
+              <i className={`key vote${i}`} aria-hidden="true" /><span>{option}</span><b>{n(votes[i])}</b>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <p className="caption" aria-live="polite">{mine === null ? demo.before : demo.after}</p>
+    </div>
+  );
+}
+
+function specimen(kind: Kind, { home: { samples: s } }: Texts): { slide: Slide; results: Results } {
+  const [title, ...rest] = { CONTENT: s.welcome, CHOICE: s.poll, WORDS: s.words, SCALE: s.rating, OPEN: s.open }[kind];
+  const slide: Slide = {
+    id: kind, kind, title, text: kind === 'CONTENT' ? rest[0] : null, image: null, options: kind === 'CHOICE' || kind === 'SCALE' ? rest : [],
+    multiple: false, hideResults: false, low: s.low, high: s.high,
+  };
+  const results: Record<Kind, Results> = {
+    CONTENT: EMPTY,
+    CHOICE: { ...EMPTY, people: 72, counts: [38, 13, 21] },
+    WORDS: { ...EMPTY, people: 41, words: rest.map((text, i) => ({ text, count: [16, 12, 9, 7, 5, 3, 2, 1][i] })) },
+    SCALE: {
+      ...EMPTY, people: 58, ratings: [
+        { average: 2.7, count: 58, spread: [10, 18, 15, 10, 5] }, { average: 4.1, count: 58, spread: [1, 3, 9, 21, 24] }, { average: 3.3, count: 58, spread: [6, 9, 15, 17, 11] },
+      ],
+    },
+    OPEN: { ...EMPTY, people: 3, entries: rest.map((text, id) => ({ id, text })) },
+  };
+  return { slide, results: results[kind] };
+}

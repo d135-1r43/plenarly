@@ -1,0 +1,33 @@
+import '@fontsource-variable/archivo/standard.css';
+import './styles.css';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { resume } from './api';
+import Attend from './pages/Attend';
+import Decks from './pages/Decks';
+import Editor from './pages/Editor';
+import Home from './pages/Home';
+import Join from './pages/Join';
+import Present from './pages/Present';
+import Report from './pages/Report';
+import Sessions from './pages/Sessions';
+
+resume();
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/join" element={<Join />} />
+        <Route path="/s/:code" element={<Attend />} />
+        <Route path="/decks" element={<Decks />} />
+        <Route path="/decks/:id" element={<Editor />} />
+        <Route path="/present/:id" element={<Present />} />
+        <Route path="/sessions" element={<Sessions />} />
+        <Route path="/sessions/:id" element={<Report />} />
+        <Route path="*" element={<Home />} />
+      </Routes>
+    </BrowserRouter>
+  </StrictMode>,
+);

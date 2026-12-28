@@ -1,0 +1,60 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api, ApiError, csvUrl, type Report as Data } from '../api';
+import { useLanguage } from '../i18n';
+import { Desk, Problem, useAttempt } from '../ui/Desk';
+import { SlideView } from '../ui/SlideView';
+
+export default function Report() {
+  const { id = '' } = useParams();
+  const { t: { report: t, sessions, present }, n, when } = useLanguage();
+  const { problem, attempt } = useAttempt();
+  const [data, setData] = useState<Data | null>(null);
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    attempt(sessions.failed.load, async () => {
+      try {
+        setData(await api.report(id));
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) setGone(true);
+        else throw e;
+      }
+    });
+  }, [id]);
+
+  return (
+    <Desk>
+      <div className="page report">
+        <Problem>{problem}</Problem>
+        {gone && <div className="blankslate"><h1>{t.gone}</h1><Link className="btn" to="/sessions">{present.back}</Link></div>}
+        {data && (
+          <>
+            <div className="pagehead">
+              <div>
+                <h1>{data.title}</h1>
+                <p>{when(data.startedAt)}, {t.tookPart(data.people)}</p>
+              </div>
+              {data.running && <Link className="btn primary" to={`/present/${data.id}`}>{sessions.resume}</Link>}
+              <a className="btn" href={csvUrl(data.id)} download>{t.csv}</a>
+            </div>
+            {data.slides.filter((s) => s.slide.kind !== 'CONTENT').map(({ slide, results }) => (
+              <section key={slide.id} className="reported">
+                <p className="where">{t.slide(data.slides.findIndex((s) => s.slide.id === slide.id) + 1)}</p>
+                <SlideView slide={{ ...slide, image: null }} results={results} />
+              </section>
+            ))}
+            <section className="reported">
+              <h2>{t.questions}</h2>
+              {data.questions.length === 0 && <p>{t.noQuestions}</p>}
+              <ul className="asked">
+                {data.questions.map((q, i) => (
+                  <li key={i}><span className="count">{n(q.votes)}</span><p>{q.text}{q.state !== 'OPEN' && <span className="tag">{q.state === 'ANSWERED' ? t.answered : t.hidden}</span>}</p></li>
+                ))}
+              </ul>
+            </section>
+          </>
+        )}
+      </div>
+    </Desk>
+  );
+}

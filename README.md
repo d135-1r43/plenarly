@@ -1,0 +1,95 @@
+# Plenarly
+
+Live polls, word clouds, ratings, open questions and audience Q&A inside a presentation. The presenter shows the slides on
+a big screen; the audience answers on their phones, without an app or an account.
+
+- **Slides:** content (title, text, image), poll, word cloud, rating from 1 to 5, open question
+- **Presenting:** full screen, keyboard and clicker control, results that stay hidden until they are revealed
+- **Audience questions:** open throughout the session, with votes; the presenter marks them as answered or hides them
+- **Afterwards:** results per session, CSV export, deletion with everything that belongs to it
+- **Languages:** English and German. The app follows the browser until somebody picks a language.
+  Texts are in `src/main/webui/src/i18n/`, those of the sign-in pages in `keycloak/themes/plenarly/login/messages/`.
+
+## Run it for development
+
+Needs JDK 25+, Node and Docker.
+
+```bash
+./mvnw quarkus:dev
+```
+
+This also starts Postgres and Keycloak from `compose-devservices.yml`. Open <http://localhost:8090> and log in as `dev` with
+the password `plenarly-dev`, or register (any address works, no mail is sent). Phones must be on the same network; the join
+page shows this computer's LAN address. Present from `localhost`: the login only accepts that address in development.
+
+The `dev` account always has a sample presentation, from `src/main/resources/db/dev/`. Development data lives in `.dev-db/`;
+delete that folder to start over. Keycloak's admin console is at <http://localhost:8190/auth/admin> (admin / admin).
+
+| Port | Used by |
+| --- | --- |
+| 8090 | The app in development |
+| 5174 | Vite, behind the app |
+| 5434 | Postgres |
+| 8190 | Keycloak |
+
+```bash
+./mvnw test   # starts its own throwaway Postgres, needs no Keycloak
+```
+
+To be several participants on one computer, use private windows: a browser counts as one person per session.
+
+## How it works
+
+Quarkus serves the API, the WebSocket and the React app (through Quinoa) from one process.
+
+- **Everything is in Postgres,** including the current slide and every answer. After a restart browsers reconnect and carry on.
+- **`Rooms` knows who is connected.** Any change marks a session as dirty; 150 ms later everybody gets a fresh view, so
+  hundreds of simultaneous answers become a few updates. Connections are only known to one process: run a single instance.
+- **Hidden results never leave the server** until they are revealed.
+- **Presenters** are Keycloak users. The browser only holds an encrypted, http-only cookie.
+- **Participants** are a random id that their browser makes up per session. Clearing the browser's data makes a new person, so
+  this is no substitute for a formal or binding vote.
+- **Sessions** end when the presenter ends them, or by themselves after seven days.
+
+| Address | For |
+| --- | --- |
+| `/api/decks`, `/api/images`, `/api/sessions` | The signed-in presenter. `GET /api/images/{id}` is public |
+| `/api/rooms/{code}` | Whether a session is running |
+| `/ws/{code}` | The live session, see `RoomSocket` and `ClientMessage` |
+
+Guides: [WebSockets Next](https://quarkus.io/guides/websockets-next-reference),
+[Hibernate with Panache](https://quarkus.io/guides/hibernate-orm-panache),
+[OpenID Connect](https://quarkus.io/guides/security-oidc-code-flow-authentication),
+[Quinoa](https://docs.quarkiverse.io/quarkus-quinoa/dev/)
+
+## Deploy
+
+You need a server with Docker and a domain pointing at it, with ports 80 and 443 open. The image comes from
+`ghcr.io/d135-1r43/plenarly`, which the CI workflow publishes from `main` and from version tags.
+
+```bash
+cp .env.example .env          # set PUBLIC_URL and the secrets
+docker compose up -d
+```
+
+That starts Caddy (automatic HTTPS), the app, Keycloak and Postgres. Only Caddy is reachable from outside.
+
+- **Try it locally first:** build the image with `docker build -t ghcr.io/d135-1r43/plenarly:local .`, then set
+  `PLENARLY_VERSION=local`, `PUBLIC_URL=http://localhost:8088` and `HTTP_PORT=8088`.
+- **Mail:** without it, anyone can register with an address that isn't theirs, and nobody can reset a password. For a
+  public site set `MAIL_ENABLED=true` and the `SMTP_*` values before the first start.
+- **Admin console:** only reachable from the server itself. Open a tunnel with
+  `ssh -L 8190:localhost:8190 your-server`, then go to <http://localhost:8190/auth/admin>, user `admin`.
+- **Later changes:** `PUBLIC_URL`, `OIDC_CLIENT_SECRET` and the mail settings are copied into Keycloak when it first
+  starts. After that, change them in the admin console too.
+- **Backup:** `docker compose exec postgres pg_dumpall -U postgres > backup.sql` contains all accounts, decks and results.
+- **Behind Coolify:** `compose.coolify.yml` leaves HTTPS to Coolify's proxy; its first lines say how to set it up.
+
+## Release
+
+`./mvnw release:prepare` sets the version, tags it and pushes. The tag publishes the image and creates the GitHub release.
+
+## Licence
+
+[MIT](LICENSE). The typeface Archivo has its own licence, the SIL Open Font License:
+`keycloak/themes/plenarly/login/resources/fonts/LICENSE-archivo.txt`.

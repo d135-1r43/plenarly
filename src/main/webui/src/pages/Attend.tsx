@@ -1,0 +1,196 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { imageUrl, randomId, STEPS, type AudienceView, type Slide } from '../api';
+import { useLanguage } from '../i18n';
+import { useRoom } from '../room';
+import { Logo } from '../ui/Desk';
+
+type Send = (m: object) => boolean;
+
+/** The same number for the same browser and session, so that a reload neither loses nor doubles an answer. */
+function whoAmI(code: string) {
+  const key = `plenarly.participant.${code}`;
+  let id = localStorage.getItem(key);
+  if (!id) localStorage.setItem(key, id = randomId());
+  return id;
+}
+
+/** The phone in the audience. */
+export default function Attend() {
+  const { code = '' } = useParams();
+  const { t: { attend: t }, n } = useLanguage();
+  const hello = useMemo(() => ({ t: 'join', participant: whoAmI(code) }), [code]);
+  const { view, problem, dismiss, ended, online, send } = useRoom<AudienceView>(code, hello);
+  const [tab, setTab] = useState<'slide' | 'questions'>('slide');
+  useEffect(() => {
+    if (!problem) return;
+    const id = setTimeout(dismiss, 6000);
+    return () => clearTimeout(id);
+  }, [problem, dismiss]);
+  useEffect(() => { scrollTo(0, 0); }, [view?.slide?.id]);
+
+  if (ended || problem?.reason === 'no-session') {
+    return (
+      <div className="phone"><header><Logo /></header>
+        <main className="message">
+          <h1>{ended ? t.ended : t.noSession}</h1>
+          <p>{ended ? t.endedText : t.noSessionText}</p>
+          {!ended && <Link className="btn primary" to="/join">{t.other}</Link>}
+        </main>
+      </div>
+    );
+  }
+  if (!view) return <div className="phone"><header><Logo /></header><main className="message">{!online && <p>{t.offline}</p>}</main></div>;
+
+  return (
+    <div className="phone attending">
+      <header><strong>{view.title}</strong></header>
+      <main>
+        {!online && <p className="notice" role="alert">{t.offline}</p>}
+        {problem && <p className="notice" role="alert">{t.problems[problem.reason] ?? t.problems.other}</p>}
+        {tab === 'questions' ? <Ask view={view} send={send} />
+          : view.slide ? <Respond key={view.slide.id} slide={view.slide} mine={view.mine!} send={send} />
+          : <div className="message"><h1>{t.waiting}</h1><p>{t.waitingText}</p></div>}
+      </main>
+      <nav className="tabs">
+        <button type="button" aria-pressed={tab === 'slide'} onClick={() => setTab('slide')}>{t.slide}</button>
+        <button type="button" aria-pressed={tab === 'questions'} onClick={() => setTab('questions')}>{t.questions}{view.questions.length > 0 && <b className="badge">{n(view.questions.length)}</b>}</button>
+      </nav>
+    </div>
+  );
+}
+
+type Mine = NonNullable<AudienceView['mine']>;
+
+function Respond({ slide, mine, send }: { slide: Slide; mine: Mine; send: Send }) {
+  const { t: { attend: t } } = useLanguage();
+  return (
+    <article className="respond">
+      {slide.image && <img src={imageUrl(slide.image)} alt="" />}
+      {slide.title && <h1>{slide.title}</h1>}
+      {slide.text && <p className="slide-body">{slide.text}</p>}
+      {slide.kind === 'CONTENT' && !slide.title && !slide.text && <p>{t.look}</p>}
+      {slide.kind === 'CHOICE' && <Pick slide={slide} mine={mine.picks} send={send} />}
+      {slide.kind === 'SCALE' && <Rate slide={slide} mine={mine.ratings} send={send} />}
+      {slide.kind === 'WORDS' && <Write slide={slide} mine={mine.texts} send={send} max={3} />}
+      {slide.kind === 'OPEN' && <Write slide={slide} mine={mine.texts} send={send} max={5} />}
+    </article>
+  );
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+function Pick({ slide, mine, send }: { slide: Slide; mine: number[]; send: Send }) {
+  const { t: { attend: t } } = useLanguage();
+  const [picks, setPicks] = useState(mine);
+  const confirmed = JSON.stringify(mine);
+  useEffect(() => setPicks(JSON.parse(confirmed)), [confirmed]);
+  const submit = (next: number[]) => send({ t: 'answer', slide: slide.id, picks: next });
+  function toggle(i: number) {
+    const next = slide.multiple ? (picks.includes(i) ? picks.filter((p) => p !== i) : [...picks, i].sort((a, b) => a - b)) : [i];
+    setPicks(next);
+    if (!slide.multiple) submit(next);
+  }
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); submit(picks); }}>
+      <fieldset>
+        <legend>{slide.multiple ? t.pickMany : t.pickOne}</legend>
+        {slide.options.map((option, i) => (
+          <label key={i} className="choice"><input type={slide.multiple ? 'checkbox' : 'radio'} name="pick" checked={picks.includes(i)} onChange={() => toggle(i)} /><span>{option}</span></label>
+        ))}
+      </fieldset>
+      {slide.multiple && <button className="btn primary big" disabled={!picks.length || same(picks, mine)}>{mine.length ? t.change : t.send}</button>}
+      <Received when={mine.length > 0 && same(picks, mine)} />
+    </form>
+  );
+}
+
+function Rate({ slide, mine, send }: { slide: Slide; mine: (number | null)[]; send: Send }) {
+  const { t: { attend: t } } = useLanguage();
+  const [ratings, setRatings] = useState(mine);
+  const confirmed = JSON.stringify(mine);
+  const answered = mine.some((r) => r !== null);
+  useEffect(() => { if (answered) setRatings(JSON.parse(confirmed)); }, [confirmed, answered]);
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); send({ t: 'answer', slide: slide.id, ratings }); }}>
+      {slide.options.map((statement, i) => (
+        <fieldset key={i} className="rate">
+          <legend>{statement}</legend>
+          <div className="scale">
+            {Array.from({ length: STEPS }, (_, s) => (
+              <label key={s}><input type="radio" name={`rate${i}`} checked={ratings[i] === s + 1} onChange={() => setRatings((r) => r.with(i, s + 1))} /><span>{s + 1}</span></label>
+            ))}
+          </div>
+          {(slide.low || slide.high) && <p className="ends"><span>{slide.low}</span><span>{slide.high}</span></p>}
+        </fieldset>
+      ))}
+      <button className="btn primary big" disabled={ratings.every((r) => r === null) || same(ratings, mine)}>{answered ? t.change : t.send}</button>
+      <Received when={answered && same(ratings, mine)} />
+    </form>
+  );
+}
+
+function Write({ slide, mine, send, max }: { slide: Slide; mine: string[]; send: Send; max: number }) {
+  const { t: { attend: t } } = useLanguage();
+  const word = slide.kind === 'WORDS';
+  const [text, setText] = useState('');
+  const left = max - mine.length;
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (send({ t: 'answer', slide: slide.id, text })) setText('');
+  }
+  return (
+    <form onSubmit={submit}>
+      {left > 0 && (
+        <>
+          <label className="field">{word ? t.word : t.answer}
+            {word ? <input value={text} maxLength={40} autoComplete="off" enterKeyHint="send" onChange={(e) => setText(e.target.value)} />
+              : <textarea value={text} rows={3} maxLength={250} onChange={(e) => setText(e.target.value)} />}
+          </label>
+          <button className="btn primary big" disabled={!text.trim()}>{t.send}</button>
+        </>
+      )}
+      <p role="status">{left > 0 ? (word ? t.wordsLeft(left) : t.textsLeft(left)) : word ? t.wordsDone : t.textsDone}</p>
+      {mine.length > 0 && <><h2>{t.sentText}</h2><ul className="sent">{mine.map((m) => <li key={m}>{m}</li>)}</ul></>}
+    </form>
+  );
+}
+
+const Received = ({ when }: { when: boolean }) => {
+  const { t: { attend: t } } = useLanguage();
+  return <p className="received" role="status">{when && t.sent}</p>;
+};
+
+function Ask({ view, send }: { view: AudienceView; send: Send }) {
+  const { t: { attend: t, slide }, n } = useLanguage();
+  const [text, setText] = useState('');
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (send({ t: 'ask', text })) setText('');
+  }
+  return (
+    <>
+      {view.qaOpen ? (
+        <form onSubmit={submit}>
+          <label className="field">{t.ask}
+            <textarea value={text} rows={3} maxLength={300} aria-describedby="ask-hint" onChange={(e) => setText(e.target.value)} />
+          </label>
+          <p id="ask-hint">{t.askHint}</p>
+          <button className="btn primary big" disabled={!text.trim()}>{t.submitQuestion}</button>
+        </form>
+      ) : <p className="notice calm">{t.closed}</p>}
+      {!view.questions.length && <p className="faint">{t.noQuestions}</p>}
+      <ul className="asked">
+        {view.questions.map((q) => (
+          <li key={q.id} className={q.answered ? 'done' : ''}>
+            <span className="count" aria-label={slide.votes(q.votes)}>{n(q.votes)}</span>
+            <div>
+              <p>{q.text}{q.mine && <span className="tag">{t.yours}</span>}{q.answered && <span className="tag">{t.done}</span>}</p>
+              {!q.answered && <button type="button" className="btn" aria-pressed={q.voted} onClick={() => send({ t: 'vote', id: q.id, on: !q.voted })}>{q.voted ? t.supported : t.support}</button>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

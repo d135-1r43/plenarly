@@ -1,0 +1,83 @@
+package de.plenarly.live;
+
+import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import de.plenarly.deck.Slide;
+import de.plenarly.deck.SlidesConverter;
+import io.quarkus.hibernate.orm.panache.PanacheEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.ws.rs.NotFoundException;
+
+/** One presentation in front of one audience, with everything needed to carry on after a restart. */
+@Entity
+public class LiveSession extends PanacheEntity {
+
+    /** Before the first slide, while people are joining. */
+    public static final int LOBBY = -1;
+
+    @Column(nullable = false, updatable = false)
+    public String owner;
+
+    @Column(nullable = false, length = 6)
+    public String code;
+
+    /** Lets the presenter's screen steer the session. Only the owner can read it. */
+    @Column(nullable = false, length = 64)
+    public String presenterKey;
+
+    @Column(nullable = false, length = 100)
+    public String title;
+
+    @Convert(converter = SlidesConverter.class)
+    @Column(nullable = false, columnDefinition = "text")
+    public List<Slide> slides;
+
+    @Column(nullable = false)
+    public int slideIndex;
+
+    /** Ids of the slides whose hidden results the presenter has shown, separated by spaces. */
+    @Column(nullable = false, columnDefinition = "text")
+    public String revealed;
+
+    @Column(nullable = false)
+    public boolean qaOpen;
+
+    @Column(nullable = false)
+    public Instant startedAt;
+
+    public Instant endedAt;
+
+    public static LiveSession owned(Long id, String owner) {
+        return LiveSession.<LiveSession> find("id = ?1 and owner = ?2", id, owner).firstResultOptional()
+                .orElseThrow(NotFoundException::new);
+    }
+
+    public static LiveSession running(String code) {
+        return find("code = ?1 and endedAt is null", code).firstResult();
+    }
+
+    /** The slide on screen, or null in the lobby. */
+    public Slide slide() {
+        return slideIndex < 0 || slideIndex >= slides.size() ? null : slides.get(slideIndex);
+    }
+
+    public boolean resultsVisible(Slide slide) {
+        return !slide.hideResults() || revealedIds().contains(slide.id());
+    }
+
+    void reveal(Slide slide, boolean on) {
+        Set<String> ids = revealedIds();
+        if (on ? ids.add(slide.id()) : ids.remove(slide.id())) {
+            revealed = String.join(" ", ids);
+        }
+    }
+
+    private Set<String> revealedIds() {
+        return new LinkedHashSet<>(revealed.isEmpty() ? List.of() : List.of(revealed.split(" ")));
+    }
+}

@@ -1,0 +1,35 @@
+# For compose.coolify.yml: plain HTTP behind Coolify's Traefik, which handles HTTPS.
+# Keep the rules in step with Caddyfile.
+{
+	servers {
+		# Keep Traefik's X-Forwarded-* headers. Only Traefik can reach this container.
+		trusted_proxies static private_ranges
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	# The sign-in only accepts the exact PUBLIC_URL
+	@www header_regexp Host ^www\.
+	redir @www {$PUBLIC_URL}{uri} permanent
+
+	# Only the sign-in pages are public. Keycloak's admin console and admin API are not, see README.md.
+	@signin path /auth/realms/* /auth/resources/*
+	handle @signin {
+		reverse_proxy keycloak:8080
+	}
+	@internal path /auth /auth/* /q /q/*
+	handle @internal {
+		respond 404
+	}
+
+	handle {
+		header {
+			X-Content-Type-Options nosniff
+			X-Frame-Options SAMEORIGIN
+			Referrer-Policy strict-origin-when-cross-origin
+		}
+		reverse_proxy app:8080
+	}
+}

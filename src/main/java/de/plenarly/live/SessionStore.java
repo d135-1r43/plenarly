@@ -1,0 +1,286 @@
+package de.plenarly.live;
+
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+import de.plenarly.deck.Images;
+import de.plenarly.deck.Slide;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
+
+/** Reads and changes sessions in the database. {@link Rooms} tells the connected screens and phones afterwards. */
+@ApplicationScoped
+public class SessionStore {
+
+    static final int WORDS_EACH = 3;
+    static final int TEXTS_EACH = 5;
+    static final int QUESTIONS_EACH = 10;
+    static final int WORD_LENGTH = 40;
+    static final int TEXT_LENGTH = 250;
+    static final int QUESTION_LENGTH = 300;
+
+    @Inject
+    EntityManager em;
+
+    @Inject
+    Images images;
+
+    private final SecureRandom random = new SecureRandom();
+
+    /** What a participant may not do right now; the reason is shown on their phone. */
+    static class Refused extends RuntimeException {
+        final String reason;
+
+        Refused(String reason) {
+            super(reason);
+            this.reason = reason;
+        }
+    }
+
+    record Asked(Question question, Set<String> voters) {
+    }
+
+    /** Everything the screens show at one moment. {@code answers} are those to the current slide. */
+    record Snapshot(LiveSession session, List<Answer> answers, List<Asked> questions) {
+    }
+
+    @Transactional
+    public LiveSession open(String owner, String title, List<Slide> slides) {
+        LiveSession s = new LiveSession();
+        s.owner = owner;
+        s.title = title;
+        s.slides = slides;
+        s.slideIndex = LiveSession.LOBBY;
+        s.revealed = "";
+        s.qaOpen = true;
+        s.startedAt = Instant.now();
+        byte[] key = new byte[24];
+        random.nextBytes(key);
+        s.presenterKey = HexFormat.of().formatHex(key);
+        do {
+            s.code = String.valueOf(100_000 + random.nextInt(900_000));
+        } while (LiveSession.running(s.code) != null);
+        s.persist();
+        return s;
+    }
+
+    @Transactional
+    public LiveSession running(String code) {
+        return LiveSession.running(code);
+    }
+
+    /** Null when the session is over or deleted. */
+    @Transactional
+    Snapshot snapshot(Long id) {
+        LiveSession s = LiveSession.findById(id);
+        if (s == null || s.endedAt != null) {
+            return null;
+        }
+        Slide slide = s.slide();
+        List<Answer> answers = slide == null ? List.of() : Answer.list("sessionId = ?1 and slideId = ?2", id, slide.id());
+        return new Snapshot(s, answers, questions(id));
+    }
+
+    @Transactional
+    List<Asked> questions(Long id) {
+        Map<Long, Set<String>> voters = new HashMap<>();
+        @SuppressWarnings("unchecked")
+        List<Object[]> votes = em.createNativeQuery("""
+                select v.question_id, v.participant from question_vote v join question q on q.id = v.question_id
+                where q.session_id = :session""").setParameter("session", id).getResultList();
+        votes.forEach(v -> voters.computeIfAbsent(((Number) v[0]).longValue(), k -> new HashSet<>()).add((String) v[1]));
+        return Question.<Question> list("sessionId = ?1 order by id", id).stream()
+                .map(q -> new Asked(q, voters.getOrDefault(q.id, Set.of())))
+                .sorted(Comparator.comparing((Asked a) -> a.question().state)
+                        .thenComparing(a -> -a.voters().size()))
+                .toList();
+    }
+
+    // --- The presenter ---
+
+    @Transactional
+    void go(Long id, int index) {
+        LiveSession s = live(id);
+        s.slideIndex = Math.clamp(index, LiveSession.LOBBY, s.slides.size() - 1);
+    }
+
+    @Transactional
+    void reveal(Long id, boolean on) {
+        LiveSession s = live(id);
+        if (s.slide() != null) {
+            s.reveal(s.slide(), on);
+        }
+    }
+
+    @Transactional
+    void openQuestions(Long id, boolean on) {
+        live(id).qaOpen = on;
+    }
+
+    @Transactional
+    void mark(Long id, Long question, Question.State state) {
+        live(id);
+        Question.update("state = ?1 where id = ?2 and sessionId = ?3", state, question, id);
+    }
+
+    @Transactional
+    void hideText(Long id, Long answer) {
+        live(id);
+        Answer.update("hidden = true where id = ?1 and sessionId = ?2", answer, id);
+    }
+
+    @Transactional
+    void hideWord(Long id, String slide, String word) {
+        live(id);
+        // Compared here rather than in SQL, so that upper and lower case mean the same as in the word cloud
+        Answer.<Answer> list("sessionId = ?1 and slideId = ?2", id, slide).stream()
+                .filter(a -> a.text != null && a.text.toLowerCase(Locale.ROOT).equals(word.toLowerCase(Locale.ROOT)))
+                .forEach(a -> a.hidden = true);
+    }
+
+    @Transactional
+    public void end(Long id) {
+        LiveSession s = LiveSession.findById(id);
+        if (s != null && s.endedAt == null) {
+            s.endedAt = Instant.now();
+        }
+    }
+
+    /** Sessions somebody forgot to end. Returns their ids. */
+    @Transactional
+    List<Long> endForgotten() {
+        List<LiveSession> old = LiveSession.list("endedAt is null and startedAt < ?1", Instant.now().minus(7, ChronoUnit.DAYS));
+        old.forEach(s -> s.endedAt = Instant.now());
+        return old.stream().map(s -> s.id).toList();
+    }
+
+    /** Answers, questions and votes go with it. */
+    @Transactional
+    public void delete(Long id, String owner) {
+        LiveSession.owned(id, owner).delete();
+        images.deleteUnused(owner);
+    }
+
+    // --- The audience ---
+
+    @Transactional
+    void answer(Long id, String participant, ClientMessage m) {
+        LiveSession s = live(id);
+        Slide slide = s.slide();
+        if (slide == null || !slide.id().equals(m.slide())) {
+            throw new Refused("moved-on");
+        }
+        switch (slide.kind()) {
+            case CONTENT -> throw new Refused("bad-message");
+            case CHOICE -> {
+                List<Integer> picks = m.picks() == null ? List.of() : m.picks().stream().filter(Objects::nonNull).distinct().toList();
+                require(!picks.isEmpty() && (slide.multiple() || picks.size() == 1)
+                        && picks.stream().allMatch(p -> p >= 0 && p < slide.options().size()));
+                forget(id, slide, participant);
+                picks.forEach(p -> add(id, slide, participant, p, null, null));
+            }
+            case SCALE -> {
+                List<Integer> ratings = m.ratings() == null ? List.of() : m.ratings();
+                require(ratings.size() == slide.options().size() && ratings.stream().anyMatch(Objects::nonNull)
+                        && ratings.stream().allMatch(r -> r == null || r >= 1 && r <= Slide.STEPS));
+                forget(id, slide, participant);
+                for (int i = 0; i < ratings.size(); i++) {
+                    if (ratings.get(i) != null) {
+                        add(id, slide, participant, i, ratings.get(i), null);
+                    }
+                }
+            }
+            case WORDS -> write(id, slide, participant, clean(m.text(), WORD_LENGTH), WORDS_EACH);
+            case OPEN -> write(id, slide, participant, clean(m.text(), TEXT_LENGTH), TEXTS_EACH);
+        }
+    }
+
+    @Transactional
+    void ask(Long id, String participant, String text) {
+        if (!live(id).qaOpen) {
+            throw new Refused("questions-closed");
+        }
+        String clean = clean(text, QUESTION_LENGTH);
+        if (Question.count("sessionId = ?1 and participant = ?2", id, participant) >= QUESTIONS_EACH) {
+            throw new Refused("limit");
+        }
+        Question q = new Question();
+        q.sessionId = id;
+        q.participant = participant;
+        q.text = clean;
+        q.state = Question.State.OPEN;
+        q.createdAt = Instant.now();
+        q.persist();
+    }
+
+    @Transactional
+    void vote(Long id, String participant, Long question, boolean on) {
+        live(id);
+        String sql = on ? """
+                insert into question_vote (question_id, participant)
+                select q.id, :participant from question q where q.id = :question and q.session_id = :session and q.state = 'OPEN'
+                on conflict do nothing""" : """
+                delete from question_vote v using question q
+                where v.question_id = q.id and q.id = :question and q.session_id = :session and v.participant = :participant""";
+        em.createNativeQuery(sql).setParameter("participant", participant).setParameter("question", question)
+                .setParameter("session", id).executeUpdate();
+    }
+
+    private static LiveSession live(Long id) {
+        LiveSession s = LiveSession.findById(id);
+        if (s == null || s.endedAt != null) {
+            throw new Refused("over");
+        }
+        return s;
+    }
+
+    private static void require(boolean valid) {
+        if (!valid) {
+            throw new Refused("bad-message");
+        }
+    }
+
+    private static String clean(String text, int max) {
+        String clean = text == null ? "" : text.replaceAll("[\\s\\p{Cntrl}]+", " ").strip();
+        require(!clean.isEmpty() && clean.length() <= max);
+        return clean;
+    }
+
+    private static void forget(Long id, Slide slide, String participant) {
+        Answer.delete("sessionId = ?1 and slideId = ?2 and participant = ?3", id, slide.id(), participant);
+    }
+
+    private static void write(Long id, Slide slide, String participant, String text, int max) {
+        List<Answer> mine = Answer.list("sessionId = ?1 and slideId = ?2 and participant = ?3", id, slide.id(), participant);
+        if (mine.size() >= max) {
+            throw new Refused("limit");
+        }
+        if (mine.stream().noneMatch(a -> a.text.equalsIgnoreCase(text))) {
+            add(id, slide, participant, null, null, text);
+        }
+    }
+
+    private static void add(Long id, Slide slide, String participant, Integer item, Integer amount, String text) {
+        Answer a = new Answer();
+        a.sessionId = id;
+        a.slideId = slide.id();
+        a.participant = participant;
+        a.item = item;
+        a.amount = amount;
+        a.text = text;
+        a.createdAt = Instant.now();
+        a.persist();
+    }
+}

@@ -1,0 +1,56 @@
+# Started and stopped by `./mvnw quarkus:dev`. For deployment use compose.yml.
+name: plenarly-dev
+services:
+  postgres:
+    image: postgres:18-alpine
+    ports: ["127.0.0.1:5434:5432"]
+    environment:
+      POSTGRES_PASSWORD: postgres
+      PLENARLY_DB_PASSWORD: plenarly
+      KEYCLOAK_DB_PASSWORD: keycloak
+    volumes:
+      # A folder, not a volume: Quarkus deletes this project's volumes when dev mode restarts
+      - ./.dev-db:/var/lib/postgresql
+      - ./deploy/create-databases.sh:/docker-entrypoint-initdb.d/create-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 2s
+      retries: 30
+
+  # Admin console: http://localhost:8190/auth/admin (admin / admin)
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start-dev --import-realm
+    ports: ["127.0.0.1:8190:8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
+      KC_HEALTH_ENABLED: "true"
+      PUBLIC_URL: http://localhost:8090
+      OIDC_CLIENT_SECRET: only-for-local-development-0123456789
+      MAIL_ENABLED: "false"
+      SMTP_HOST: localhost
+      SMTP_PORT: "25"
+      SMTP_FROM: plenarly@localhost
+      SMTP_AUTH: "false"
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      SMTP_STARTTLS: "false"
+    volumes:
+      - ./keycloak/realm-plenarly.json:/opt/keycloak/data/import/plenarly-realm.json:ro
+      # A ready-made account for development only
+      - ./keycloak/dev-users.json:/opt/keycloak/data/import/plenarly-users-0.json:ro
+      - ./keycloak/themes/plenarly:/opt/keycloak/themes/plenarly:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    depends_on:
+      postgres: { condition: service_healthy }

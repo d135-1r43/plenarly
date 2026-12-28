@@ -1,0 +1,19 @@
+{
+  "realm": "plenarly",
+  "users": [
+    {
+      "id": "6d1f0c0e-52a7-4c1b-9d3e-8a4b7f20c915",
+      "username": "dev",
+      "email": "dev@example.test",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "plenarly-dev",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
