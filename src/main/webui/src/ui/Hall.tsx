@@ -11,7 +11,7 @@ interface Props {
   /** How many people fit in. What the groups leave over stays pale. */
   total: number;
   /** From left to right. `name` is the class that brings the colour. */
-  groups: { name: string; count: number }[];
+  groups: { name: string; count: number; state?: string }[];
   label: string;
   children?: ReactNode;
 }
@@ -21,10 +21,10 @@ export function Hall({ total, groups, label, children }: Props) {
   // Several halls can be on one page
   const id = useId().replace(/\W/g, '');
   let seated = 0;
-  const shares = groups.map(({ name, count }) => {
+  const shares = groups.map(({ name, count, state }) => {
     const from = seated / (total || 1);
     seated += count;
-    return { name, from, to: seated / (total || 1) };
+    return { name, state, from, to: seated / (total || 1) };
   });
   return (
     <div className="hall">
@@ -44,8 +44,8 @@ export function Hall({ total, groups, label, children }: Props) {
         </defs>
         <g mask={`url(#gaps${id})`} fill="none" strokeWidth={OUTER - INNER}>
           <path className="empty" d={ARC} pathLength={1} style={{ strokeDasharray: '1 2', strokeDashoffset: -(seated / (total || 1)) }} />
-          {shares.map(({ name, from, to }) => (
-            <path key={name} className={`share ${name}`} d={ARC} pathLength={1} style={{ strokeDasharray: `${to - from} 2`, strokeDashoffset: -from, stroke: name === 'taken' ? `url(#dawn${id})` : undefined }} />
+          {shares.map(({ name, state, from, to }) => (
+            <path key={name} className={`share ${name} ${state ?? ''}`} data-group={name} d={ARC} pathLength={1} style={{ strokeDasharray: `${to - from} 2`, strokeDashoffset: -from, stroke: name === 'taken' ? `url(#dawn${id})` : undefined }} />
           ))}
         </g>
       </svg>

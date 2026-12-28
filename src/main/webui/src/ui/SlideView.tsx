@@ -1,9 +1,11 @@
+import { useState, type PointerEvent } from 'react';
 import { chartOf, imageUrl, type Results, type Slide } from '../api';
 import { useLanguage } from '../i18n';
 import { Cloud } from './Cloud';
 import { Curves } from './Curves';
-import { Cast, Tally } from './Election';
+import { Cast, Rules, Tally, useFit } from './Election';
 import { Hall } from './Hall';
+import { COLLECT, Ranking, RANKING, Steps } from './Ideas';
 import { useRolling } from './motion';
 import { Seats, votesPerDot } from './Seats';
 
@@ -14,6 +16,10 @@ interface Props {
   answered?: number;
   /** How many could have answered. */
   of?: number | null;
+  /** Only for slides with several steps. */
+  step?: number;
+  /** Shows everything, however long it gets. */
+  whole?: boolean;
   /** Lets the presenter take a word or an answer off the screen. */
   onHide?: (what: { id: number } | { word: string }) => void;
 }
@@ -21,24 +27,28 @@ interface Props {
 const EMPTY: Results = { people: 0, counts: null, ratings: null, words: null, entries: null, abstained: null };
 
 /** One slide the way the room sees it. All sizes follow the font size of the surrounding `.screen` or page. */
-export function SlideView({ slide, results, answered, of, onHide }: Props) {
+export function SlideView({ slide, results, answered, of, step = results?.counts ? RANKING : COLLECT, whole, onHide }: Props) {
   const { t: { slide: t } } = useLanguage();
   const asks = slide.kind !== 'CONTENT';
+  const ideas = slide.kind === 'IDEAS';
+  const voting = ideas && step !== COLLECT;
   const people = results?.people ?? answered ?? 0;
   return (
     <article className={`slide is-${slide.kind.toLowerCase()} ${slide.image ? 'has-image' : ''}`}>
       <div className="slide-text">
         <h2 className={slide.title ? '' : 'faint'}>{slide.title || t.untitled}</h2>
+        {ideas && !whole && <Steps step={step} />}
         {slide.text && <p className="slide-body">{slide.text}</p>}
-        {slide.kind === 'ELECTION' ? <Tally slide={slide} results={results} /> : asks && (results ? <Chart slide={slide} results={results} of={of} onHide={onHide} /> : <p className="concealed">{t.hidden}</p>)}
-        {asks && !(results && chartOf(slide) !== 'BARS' && of == null) && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people, of) : slide.kind === 'ELECTION' ? t.ballots(people, of) : t.answers(people, of)}{slide.kind === 'ELECTION' && <Cast results={results} />}</p>}
+        {voting && step !== RANKING && <Rules slide={slide} />}
+        {voting && step === RANKING && results ? <Ranking results={results} all={whole} /> : slide.kind === 'ELECTION' ? <Tally slide={slide} results={results} /> : asks && (results ? <Chart slide={slide} results={results} of={of} voting={voting} onHide={onHide} /> : <p className="concealed">{t.hidden}</p>)}
+        {asks && !(results && chartOf(slide) !== 'BARS' && of == null) && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people, of) : slide.kind === 'ELECTION' || voting ? t.ballots(people, of) : t.answers(people, of)}{(slide.kind === 'ELECTION' || (voting && step === RANKING)) && <Cast results={results} />}</p>}
       </div>
       {slide.image && <img src={imageUrl(slide.image)} alt="" />}
     </article>
   );
 }
 
-function Chart({ slide, results, of, onHide }: Pick<Props, 'slide' | 'of' | 'onHide'> & { results: Results }) {
+function Chart({ slide, results, of, voting, onHide }: Pick<Props, 'slide' | 'of' | 'onHide'> & { results: Results; voting: boolean }) {
   const { t: { slide: t }, n } = useLanguage();
   switch (slide.kind) {
     case 'CHOICE': {
@@ -46,31 +56,8 @@ function Chart({ slide, results, of, onHide }: Pick<Props, 'slide' | 'of' | 'onH
       const most = Math.max(...counts);
       const digits = n(most).length;
       const share = (count: number) => (results.people ? (count / results.people) * 100 : 0);
-      const chart = chartOf(slide);
-      if (chart !== 'BARS') {
-        const groups = counts.map((count, i) => ({ name: `vote${i}`, count }));
-        const label = slide.options.map((o, i) => `${o || t.option(i + 1)}: ${t.votes(counts[i])}`).join(', ');
-        const sum = <><strong><Rolling to={results.people} /></strong><span>{t.votes(results.people).replace(/^\S+ /, '')}</span></>;
-        const room = Math.max(of ?? 0, results.people);
-        return (
-          <div className={`fanned ${chart === 'DOTS' ? 'dotted' : ''}`}>
-            {chart === 'FAN' ? <Hall total={results.people} groups={groups} label={label}>{sum}</Hall> : (
-              <div>
-                <Seats total={room} groups={groups} label={label}>{sum}</Seats>
-                {votesPerDot(room) > 1 && <p className="scale-note">{t.perDot(votesPerDot(room))}</p>}
-              </div>
-            )}
-            <ul className="legend">
-              {slide.options.map((option, i) => (
-                <li key={i} className={most > 0 && counts[i] === most ? 'leading' : ''}>
-                  <i className={`key vote${i}`} aria-hidden="true" />
-                  <span className={option ? '' : 'faint'}>{option || t.option(i + 1)}</span>
-                  <span className="value"><span><Rolling to={share(counts[i])} />&#8239;%</span><small style={{ minWidth: `${digits}ch` }} title={t.votes(counts[i])}>{n(counts[i])}</small></span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
+      if (chartOf(slide) !== 'BARS') {
+        return <Fanned slide={slide} results={results} counts={counts} of={of} />;
       }
       return (
         <ul className="bars">
@@ -90,17 +77,67 @@ function Chart({ slide, results, of, onHide }: Pick<Props, 'slide' | 'of' | 'onH
       if (!words.length) return <p className="faint">{t.noWords}</p>;
       return <Cloud words={words} title={(w) => t.answers(w.count)}>{onHide && ((w) => <Hide label={t.remove(w.text)} onClick={() => onHide({ word: w.text })} />)}</Cloud>;
     }
+    case 'IDEAS':
     case 'OPEN': {
       const entries = results.entries ?? [];
       if (!entries.length) return <p className="faint">{t.noTexts}</p>;
-      return (
-        <div className="entries"><ul>
-          {entries.map((e) => <li key={e.id} className={`vote${e.id % 8}`}><span>{e.text}</span>{onHide && <Hide label={t.remove(e.text)} onClick={() => onHide({ id: e.id })} />}</li>)}
-        </ul></div>
-      );
+      return <Entries entries={entries} whole={voting} onHide={onHide} />;
     }
     default: return null;
   }
+}
+
+/** What people wrote. `whole`: everything has to be on the screen at once, however small, because people choose from it. */
+function Entries({ entries, whole, onHide }: Pick<Props, 'whole' | 'onHide'> & { entries: { id: number; text: string }[] }) {
+  const { t: { slide: t } } = useLanguage();
+  const box = useFit(!!whole);
+  return (
+    <div className={`entries ${whole ? 'fitted' : ''}`} ref={box}><ul>
+      {entries.map((e) => <li key={e.id} className={`vote${Math.abs(e.id) % 8}`}><span>{e.text}</span>{onHide && <Hide label={t.remove(e.text)} onClick={() => onHide({ id: e.id })} />}</li>)}
+    </ul></div>
+  );
+}
+
+/** The half circle with its legend. Pointing at one answer, in either of them, brings it forward while the speaker talks about it. */
+function Fanned({ slide, results, counts, of }: Pick<Props, 'slide' | 'of'> & { results: Results; counts: number[] }) {
+  const { t: { slide: t }, n } = useLanguage();
+  const [picked, setPicked] = useState<number | null>(null);
+  const { people } = results;
+  const most = Math.max(...counts);
+  const dots = chartOf(slide) === 'DOTS';
+  const room = Math.max(of ?? 0, people);
+  const groups = counts.map((count, i) => ({ name: `vote${i}`, count }));
+  const label = slide.options.map((o, i) => `${o || t.option(i + 1)}: ${t.votes(counts[i])}`).join(', ');
+  const state = (i: number) => (picked === null ? '' : picked === i ? 'picked' : 'aside');
+  const point = (e: PointerEvent) => {
+    // Between two dots nothing changes, so that it doesn't flicker
+    const name = (e.target as Element).closest('[data-group]')?.getAttribute('data-group');
+    if (name) setPicked(groups.findIndex((g) => g.name === name));
+  };
+  const figure = { total: dots ? room : people, groups: groups.map((g, i) => ({ ...g, state: state(i) })), label };
+  const middle = (
+    <>
+      <strong className={picked === null ? '' : `vote${picked}`}><Rolling to={picked === null ? people : counts[picked]} /></strong>
+      <span>{picked === null ? t.votes(people).replace(/^\S+ /, '') : t.outOf(t.votes(people))}</span>
+    </>
+  );
+  return (
+    <div className={`fanned ${dots ? 'dotted' : ''}`} onPointerLeave={() => setPicked(null)}>
+      <div onPointerOver={point} onPointerLeave={() => setPicked(null)}>
+        {dots ? <Seats {...figure}>{middle}</Seats> : <Hall {...figure}>{middle}</Hall>}
+        {dots && votesPerDot(room) > 1 && <p className="scale-note">{t.perDot(votesPerDot(room))}</p>}
+      </div>
+      <ul className="legend" onPointerLeave={() => setPicked(null)}>
+        {slide.options.map((option, i) => (
+          <li key={i} className={`${most > 0 && counts[i] === most ? 'leading' : ''} ${state(i)}`} onPointerEnter={() => setPicked(i)}>
+            <i className={`key vote${i}`} aria-hidden="true" />
+            <span className={option ? '' : 'faint'}>{option || t.option(i + 1)}</span>
+            <span className="value"><span><Rolling to={people ? (counts[i] / people) * 100 : 0} />&#8239;%</span><small style={{ minWidth: `${n(most).length}ch` }} title={t.votes(counts[i])}>{n(counts[i])}</small></span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 /** Counts up to a whole number. */

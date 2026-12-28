@@ -5,6 +5,7 @@ import { useLanguage } from '../i18n';
 import { useRoom } from '../room';
 import { Logo } from '../ui/Desk';
 import { Ballot } from '../ui/Election';
+import { COLLECT, IdeaBallot } from '../ui/Ideas';
 import { LegalLinks } from '../ui/LegalLinks';
 import { useShuffle } from '../ui/motion';
 
@@ -49,7 +50,7 @@ export default function Attend() {
     addEventListener('hashchange', reload);
     return () => removeEventListener('hashchange', reload);
   }, []);
-  useEffect(() => { scrollTo(0, 0); }, [view?.slide?.id]);
+  useEffect(() => { scrollTo(0, 0); }, [view?.slide?.id, view?.step]);
   // The presenter changed the question while it was on this screen
   const first = useRef({ slide: view?.slide?.id, asked: view?.asked });
   if (first.current.slide !== view?.slide?.id) first.current = { slide: view?.slide?.id, asked: view?.asked };
@@ -85,7 +86,7 @@ export default function Attend() {
         {problem && <p className="notice" role="alert">{t.problems[problem.reason] ?? t.problems.other}</p>}
         {view.turnout && <p className="turnoutline">{t.present(view.turnout.people, view.turnout.invited)}{view.slide && view.slide.kind !== 'CONTENT' && <strong>{slide.turnout(view.turnout.answered, view.turnout.invited)}</strong>}</p>}
         {tab === 'questions' ? <Ask view={view} send={send} />
-          : view.slide ? <Respond key={`${view.slide.id} ${view.asked}`} slide={view.slide} asked={view.asked} changed={changed} mine={view.mine!} closed={view.closed} send={send} />
+          : view.slide ? <Respond key={`${view.slide.id} ${view.asked} ${view.step}`} slide={view.slide} step={view.step} ideas={view.ideas ?? []} asked={view.asked} changed={changed} mine={view.mine!} closed={view.closed} send={send} />
           : <div className="message"><h1>{t.waiting}</h1><p>{t.waitingText}</p></div>}
       </main>
       <LegalLinks />
@@ -99,7 +100,7 @@ export default function Attend() {
 
 type Mine = NonNullable<AudienceView['mine']>;
 
-function Respond({ slide, asked, changed, mine, closed, send }: { slide: Slide; asked: number | null; changed: boolean; mine: Mine; closed: boolean; send: Send }) {
+function Respond({ slide, step, ideas, asked, changed, mine, closed, send }: { slide: Slide; step: number; ideas: NonNullable<AudienceView['ideas']>; asked: number | null; changed: boolean; mine: Mine; closed: boolean; send: Send }) {
   const { t: { attend: t } } = useLanguage();
   return (
     <article className="respond">
@@ -112,7 +113,8 @@ function Respond({ slide, asked, changed, mine, closed, send }: { slide: Slide; 
       {slide.kind === 'SCALE' && <Rate slide={slide} asked={asked} mine={mine.ratings} send={send} />}
       {slide.kind === 'ELECTION' && <Ballot slide={slide} mine={mine.ballot} closed={closed} send={(ballot) => send({ t: 'answer', slide: slide.id, asked, ballot })}>{(sent) => <Received when={sent} />}</Ballot>}
       {slide.kind === 'WORDS' && <Write slide={slide} asked={asked} mine={mine.texts} send={send} max={3} />}
-      {slide.kind === 'OPEN' && <Write slide={slide} asked={asked} mine={mine.texts} send={send} max={5} />}
+      {slide.kind === 'IDEAS' && step !== COLLECT && <IdeaBallot slide={slide} ideas={ideas} mine={mine.ballot} closed={closed} send={(vote) => send({ t: 'answer', slide: slide.id, asked, ...vote })}>{(sent) => <Received when={sent} />}</IdeaBallot>}
+      {(slide.kind === 'OPEN' || (slide.kind === 'IDEAS' && step === COLLECT)) && <Write slide={slide} asked={asked} mine={mine.texts} send={send} max={5} />}
     </article>
   );
 }

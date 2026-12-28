@@ -9,7 +9,7 @@ import jakarta.persistence.Entity;
 /**
  * One pick, rating, word or text. Picks have an {@code item} (which option), ratings an item (which statement) and an
  * {@code amount}, words and texts a {@code text}. In an election the item is the candidate and the amount their votes; whoever
- * abstains has a single row without an item.
+ * abstains has a single row without an item. Votes on ideas are the same, with the row of the {@code idea} instead of an item.
  */
 @Entity
 public class Answer extends PanacheEntity {
@@ -26,6 +26,9 @@ public class Answer extends PanacheEntity {
     public Integer item;
 
     public Integer amount;
+
+    /** Another answer to the same slide. */
+    public Long idea;
 
     @Column(length = 250)
     public String text;

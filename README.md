@@ -31,16 +31,21 @@ page shows this computer's LAN address. Present from `localhost`: the login only
 übernehmen*, not while somebody types. Slides nobody has seen or answered can be changed freely. The others are locked; changing or
 deleting one takes an explicit confirmation, deletes its answers, and people answer again.
 
+**Ideas:** a slide in three steps: collect answers, vote on them, show the ranking. *Next* on the presenter's screen goes through
+them. How many votes everybody has, and whether several may go to the same answer, is set in the editor. Any open question becomes
+one, and back, with the checkbox *Danach über die Antworten abstimmen*. That works in a running session, too; the answers stay
+unless somebody has voted already.
+
 For an audience without phones, use *Bots* at the bottom of the presenter's screen: they join, answer every slide and ask
 questions. *Entfernen* removes them with everything they said. They exist in development and tests only, never in a production
 build, and not in sessions for invited people.
 
 Every result slide with sample answers, for design work: `/demo/poll`, `/demo/fan`, `/demo/dots`, `/demo/words`, `/demo/rating`,
-`/demo/open`, `/demo/election` and `/demo/election-lists`. They exist in development only.
+`/demo/open`, `/demo/ideas`, `/demo/election` and `/demo/election-lists`. They exist in development only.
 
 The `dev` account always has sample presentations, from `src/main/resources/db/dev/`. One is an election that is under way,
-with ballots already cast: vote at `/s/202700`, present it at `/present/-2`. The other is a poll drawn as dots, at
-`/s/202701` and `/present/-3`. Development data lives in `.dev-db/`;
+with ballots already cast: vote at `/s/202700`, present it at `/present/-2`. Another is a poll drawn as dots, at
+`/s/202701` and `/present/-3`, and one collects ideas and votes on them, at `/s/202702` and `/present/-4`. Development data lives in `.dev-db/`;
 delete that folder to start over. Keycloak's admin console is at <http://localhost:8190/auth/admin> (admin / admin).
 
 | Port | Used by |

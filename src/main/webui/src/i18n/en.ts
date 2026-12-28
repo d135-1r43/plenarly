@@ -17,8 +17,10 @@ export const en = {
     WORDS: { name: 'Word cloud', about: 'Up to three words per person' },
     SCALE: { name: 'Rating', about: 'Statements rated from 1 to 5' },
     OPEN: { name: 'Open question', about: 'Answers in people’s own words' },
+    IDEAS: { name: 'Ideas', about: 'Collect answers, vote on them, show the ranking' },
   } satisfies Record<Kind, { name: string; about: string }>,
   slide: {
+    outOf: (votes: string) => `of ${votes}`,
     ballots: (n: number, of?: number | null): string => (of != null ? `${n}/${of} ballots` : n === 1 ? '1 ballot' : `${n} ballots`),
     turnout: (n: number, of: number) => `${n} of ${of} have answered`,
     untitled: 'Untitled slide', perDot: (n: number) => `One dot stands for ${n} votes`, option: (n: number) => `Option ${n}`, votes: (n: number, of?: number | null): string => (of != null ? `${n}/${of} votes` : n === 1 ? '1 vote' : `${n} votes`),
@@ -38,6 +40,7 @@ export const en = {
       words: ['What makes a good meeting?', 'Preparation', 'An agenda', 'Honesty', 'Breaks', 'Decisions', 'Humour', 'Punctuality', 'Listening'],
       rating: ['How do you see the new office?', 'I can concentrate', 'I meet the right people', 'The way here is worth it'], low: 'Disagree', high: 'Agree',
       election: ['Who should be on the board?', 'Anna Berger', 'Ben Huber', 'Cem Yilmaz', 'Dora Lang'],
+      ideas: ['What do we take on next?', 'Floodlights for the training ground', 'A trial week for children', 'Paint the clubhouse'],
     open: ['What should we stop doing?', 'Meetings without an agenda', 'Sending the same report to three departments', 'Deciding things after 5 pm'],
     },
     how: 'How a session runs',
@@ -46,8 +49,9 @@ export const en = {
       ['Show the code', 'People scan it or type six digits. You see the seats fill up.'],
       ['Talk about the answers', 'Results appear live, or stay hidden until you reveal them. Afterwards everything is there to read and download.'],
     ],
-    qa: 'Questions from the back row, too',
-    qaText: 'Throughout the session anybody can send in a question and support the ones they share. The most wanted move to the top. You mark them as answered or take them off the screen.',
+    qa: 'The audience asks its own questions',
+    qaText: 'Anybody can write a question on their phone at any time. Whoever wants to know the same taps “Support”. So you see what matters to most people, and answer that first.',
+    qaBacking: (n: string) => `${n} people want to know this, too`,
     qaSamples: [['Will the canteen stay open during the renovation?', 34], ['Who decides about remote days?', 21], ['Can we get the slides afterwards?', 8]] as [string, number][],
     privacy: 'What happens to the answers',
     privacyText: [
@@ -95,6 +99,12 @@ export const en = {
     listName: (n: number) => `Name of list ${n}`, addList: 'Add another list', removeList: (n: number) => `Remove list ${n}`, votes: 'Votes per person',
     cumulate: 'Cumulative voting', cumulateText: 'Several votes for the same person', perCandidate: 'At most for the same person', mix: 'Mixing lists', mixText: 'Votes for people from several lists', hideText: 'Once the result is shown, the election is closed.',
   },
+  ideas: {
+    steps: ['Collect', 'Vote', 'Ranking'], others: (n: number): string => (n === 1 ? 'and 1 more' : `and ${n} more`),
+    rules: (votes: number, per: number): string => `${votes === 1 ? 'You have 1 vote' : `You have ${votes} votes, ${per === 1 ? 'at most 1 for the same answer' : per === votes ? 'even all for the same answer' : `at most ${per} for the same answer`}`}.`,
+    form: { cumulateText: 'Several votes for the same answer', perCandidate: 'At most for the same answer' },
+    convert: 'Vote on the answers afterwards', convertText: 'Everybody picks their favourites, then the ranking follows.', hideText: 'During the vote everybody sees the answers.',
+  },
   editor: {
     title: 'Presentation title', slides: 'Slides', add: 'Add slide', preview: 'Preview', settings: 'Slide settings', heading: 'Title', question: 'Question', text: 'Text', more: 'Explanation (optional)',
     image: 'Image', addImage: 'Choose image', removeImage: 'Remove image', uploading: 'Uploading…', tooBig: 'The image is larger than 5 MB. Choose a smaller one.',
@@ -116,6 +126,7 @@ export const en = {
   },
   present: {
     edit: 'Edit', editText: 'Change slides in a new tab', closeElection: 'Close election and show result', reopenElection: 'Hide result and reopen election',
+    startVote: 'Start vote', showRanking: 'Close vote and show ranking', collectMore: 'Collect more', reopenVote: 'Reopen vote',
     invitedOnly: 'Invited people only', personalLink: 'Open the link in your email.', present: (n: number, of: number) => `${n} of ${of} here`, sending: (n: number, of: number) => `Sending emails: ${n} of ${of}`, sentAll: (n: number) => (n === 1 ? '1 email sent' : `${n} emails sent`), undelivered: (n: number) => (n === 1 ? '1 email could not be sent' : `${n} emails could not be sent`), inviteMore: 'Invite more people', checkMails: 'Check emails',
     joinAt: 'Join at', code: 'Code', qr: 'QR code to join', seated: (n: number) => (n === 0 ? 'Nobody is here yet' : `${people(n)} here`),
     start: 'Start', previous: 'Previous slide', next: 'Next slide', lobby: 'Join page', reveal: 'Reveal results', conceal: 'Hide results', questions: 'Questions', fullscreen: 'Full screen',

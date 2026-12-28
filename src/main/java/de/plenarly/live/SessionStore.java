@@ -54,8 +54,11 @@ public class SessionStore {
         }
     }
 
-    /** A slide that was on the screen or has answers, and how many people gave one. */
-    public record Past(String slide, String title, long people) {
+    /**
+     * A slide that was on the screen or has answers, and how many people gave one. {@code votable}: its answers would survive adding,
+     * changing or removing the vote on them.
+     */
+    public record Past(String slide, String title, long people, boolean votable) {
     }
 
     record Asked(Question question, Set<String> voters) {
@@ -132,6 +135,30 @@ public class SessionStore {
         s.show();
     }
 
+    /** On to what comes next: first through the steps of the slide. */
+    @Transactional
+    void next(Long id) {
+        LiveSession s = locked(id);
+        Slide slide = s.slide();
+        if (slide != null && slide.kind() == Slide.Kind.IDEAS && s.step(slide) != LiveSession.RANKING) {
+            s.step(slide, s.step(slide) + 1);
+        } else if (s.slideIndex < s.slides.size() - 1) {
+            s.slideIndex++;
+            s.show();
+        }
+    }
+
+    /** Also backwards, for collecting more ideas or opening the vote again. */
+    @Transactional
+    void step(Long id, String slide, int step) {
+        LiveSession s = locked(id);
+        Slide current = s.slide();
+        require(step >= LiveSession.COLLECT && step <= LiveSession.RANKING);
+        if (current != null && current.id().equals(slide) && current.kind() == Slide.Kind.IDEAS) {
+            s.step(current, step);
+        }
+    }
+
     @Transactional
     void reveal(Long id, boolean on) {
         LiveSession s = locked(id);
@@ -146,14 +173,16 @@ public class SessionStore {
     }
 
     /**
-     * Replaces the slides while people are looking at them. The screen stays on the same slide, wherever it is now. Slides from the
-     * past only change if they are in {@code discard}, and then their answers go. Otherwise nothing happens, and those that stand in
+     * Replaces the slides while people are looking at them. The screen stays on the same slide, wherever it is now. An open question can
+     * always get a vote on its answers, or lose it while nobody has voted. Apart from that slides from the past only change if they are in {@code discard}, and then their answers go. Otherwise nothing happens, and those that stand in
      * the way are returned.
      */
     @Transactional
     List<Past> edit(Long id, String title, List<Slide> slides, Set<String> discard) {
         LiveSession s = locked(id);
-        List<Slide> changed = s.slides.stream().filter(old -> !slides.contains(old)).toList();
+        Set<String> votable = past(s).stream().filter(Past::votable).map(Past::slide).collect(Collectors.toSet());
+        List<Slide> changed = s.slides.stream().filter(old -> !slides.contains(old))
+                .filter(old -> !votable.contains(old.id()) || slides.stream().noneMatch(old::asksTheSame)).toList();
         Set<String> ids = changed.stream().map(Slide::id).collect(Collectors.toSet());
         List<Past> refused = past(s).stream().filter(p -> ids.contains(p.slide()) && !discard.contains(p.slide())).toList();
         if (!refused.isEmpty()) {
@@ -163,6 +192,9 @@ public class SessionStore {
             Answer.delete("sessionId = ?1 and slideId = ?2", id, old.id());
             s.forget(old);
         }
+        // Without a vote for a while, it starts from the beginning
+        s.slides.stream().filter(old -> slides.stream().anyMatch(n -> n.id().equals(old.id()) && n.kind() != old.kind()))
+                .forEach(old -> s.step(old, LiveSession.COLLECT));
         Slide current = s.slide();
         int now = current == null ? -1 : slides.stream().map(Slide::id).toList().indexOf(current.id());
         s.slideIndex = now >= 0 ? now : Math.min(s.slideIndex, slides.size() - 1);
@@ -175,11 +207,14 @@ public class SessionStore {
     }
 
     private static List<Past> past(LiveSession s) {
-        Map<String, Set<String>> people = Answer.<Answer> list("sessionId", s.id).stream()
+        List<Answer> answers = Answer.list("sessionId", s.id);
+        Set<String> voted = answers.stream().filter(a -> a.text == null).map(a -> a.slideId).collect(Collectors.toSet());
+        Map<String, Set<String>> people = answers.stream()
                 .collect(Collectors.groupingBy(a -> a.slideId, Collectors.mapping(a -> a.participant, Collectors.toSet())));
         Set<String> shown = LiveSession.ids(s.shown);
         return s.slides.stream().filter(slide -> slide == s.slide() || shown.contains(slide.id()) || people.containsKey(slide.id()))
-                .map(slide -> new Past(slide.id(), slide.title(), people.getOrDefault(slide.id(), Set.of()).size())).toList();
+                .map(slide -> new Past(slide.id(), slide.title(), people.getOrDefault(slide.id(), Set.of()).size(),
+                        slide.open() && !voted.contains(slide.id()))).toList();
     }
 
     @Transactional
@@ -196,7 +231,16 @@ public class SessionStore {
     @Transactional
     void hideText(Long id, Long answer) {
         live(id);
-        Answer.update("hidden = true where id = ?1 and sessionId = ?2", answer, id);
+        LiveSession s = live(id);
+        Answer a = Answer.find("id = ?1 and sessionId = ?2 and text is not null", answer, id).firstResult();
+        if (a == null) {
+            return;
+        }
+        a.hidden = true;
+        // Ideas that several people had are shown once, so they go together
+        if (s.slides.stream().anyMatch(slide -> slide.id().equals(a.slideId) && slide.kind() == Slide.Kind.IDEAS)) {
+            hideWord(id, a.slideId, a.text);
+        }
     }
 
     @Transactional
@@ -289,6 +333,18 @@ public class SessionStore {
             }
             case WORDS -> write(id, slide, participant, clean(m.text(), WORD_LENGTH), WORDS_EACH);
             case OPEN -> write(id, slide, participant, clean(m.text(), TEXT_LENGTH), TEXTS_EACH);
+            case IDEAS -> {
+                if ((m.ballot() == null) != (s.step(slide) == LiveSession.COLLECT)) {
+                    throw new Refused(s.closed(slide) ? "closed" : "moved-on");
+                }
+                if (m.ballot() == null) {
+                    write(id, slide, participant, clean(m.text(), TEXT_LENGTH), TEXTS_EACH);
+                } else if (s.closed(slide)) {
+                    throw new Refused("closed");
+                } else {
+                    vote(id, slide, participant, m);
+                }
+            }
         }
     }
 
@@ -351,12 +407,30 @@ public class SessionStore {
         return clean;
     }
 
+    private static void vote(Long id, Slide slide, String participant, ClientMessage m) {
+        Set<Long> ideas = Results.ideas(Answer.list("sessionId = ?1 and slideId = ?2", id, slide.id())).stream().map(Results.Entry::id)
+                .collect(Collectors.toSet());
+        require(m.ideas() != null && m.ideas().stream().distinct().count() == m.ideas().size() && slide.allows(m.ballot(), m.ideas().size()));
+        if (!ideas.containsAll(m.ideas())) {
+            throw new Refused("changed");
+        }
+        Answer.delete("sessionId = ?1 and slideId = ?2 and participant = ?3 and text is null", id, slide.id(), participant);
+        for (int i = 0; i < m.ballot().size(); i++) {
+            if (m.ballot().get(i) > 0) {
+                add(id, slide, participant, null, m.ballot().get(i), null).idea = m.ideas().get(i);
+            }
+        }
+        if (m.ballot().stream().allMatch(v -> v == 0)) {
+            add(id, slide, participant, null, 0, null);
+        }
+    }
+
     private static void forget(Long id, Slide slide, String participant) {
         Answer.delete("sessionId = ?1 and slideId = ?2 and participant = ?3", id, slide.id(), participant);
     }
 
     private static void write(Long id, Slide slide, String participant, String text, int max) {
-        List<Answer> mine = Answer.list("sessionId = ?1 and slideId = ?2 and participant = ?3", id, slide.id(), participant);
+        List<Answer> mine = Answer.list("sessionId = ?1 and slideId = ?2 and participant = ?3 and text is not null", id, slide.id(), participant);
         if (mine.size() >= max) {
             throw new Refused("limit");
         }
@@ -365,7 +439,7 @@ public class SessionStore {
         }
     }
 
-    private static void add(Long id, Slide slide, String participant, Integer item, Integer amount, String text) {
+    private static Answer add(Long id, Slide slide, String participant, Integer item, Integer amount, String text) {
         Answer a = new Answer();
         a.sessionId = id;
         a.slideId = slide.id();
@@ -375,5 +449,6 @@ public class SessionStore {
         a.text = text;
         a.createdAt = Instant.now();
         a.persist();
+        return a;
     }
 }

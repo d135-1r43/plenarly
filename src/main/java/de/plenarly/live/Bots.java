@@ -114,13 +114,18 @@ class Bots {
             return;
         }
         // An edited question is a new one
-        String question = slide.id() + ' ' + slide.fingerprint();
+        int step = now.session().step(slide);
+        List<Results.Entry> ideas = step == LiveSession.VOTE ? Results.ideas(now.answers()) : null;
+        if (ideas != null && ideas.isEmpty()) {
+            return;
+        }
+        String question = slide.id() + ' ' + slide.fingerprint() + ' ' + step;
         for (Bot bot : bots) {
             if (bot.answered.add(question)) {
                 later(session, () -> {
                     try {
                         if (bots.contains(bot) && audiences.get(session) == bots) {
-                            store.answer(session, bot.id, answer(slide));
+                            store.answer(session, bot.id, ideas == null ? answer(slide) : vote(slide, ideas));
                         }
                     } catch (Refused e) {
                         // Too late. It tries again when the slide comes back.
@@ -169,17 +174,22 @@ class Bots {
             case SCALE -> ratings = all(slide.options().size()).stream()
                     .map(i -> (int) Math.clamp(Math.round(2 + weight(slide, i) / 6.0 + random.nextGaussian() * .9), 1, Slide.STEPS)).toList();
             case WORDS -> text = pick(WORDS);
-            case OPEN -> text = pick(TEXTS);
+            case OPEN, IDEAS -> text = pick(TEXTS);
             case ELECTION -> ballot = ballot(slide);
             case CONTENT -> throw new IllegalArgumentException("Nothing to answer");
         }
-        return new ClientMessage("answer", null, null, null, slide.id(), null, null, null, picks, ratings, ballot, text, null, null, slide.fingerprint());
+        return new ClientMessage("answer", null, null, null, slide.id(), null, null, null, picks, ratings, ballot, text, null, null, slide.fingerprint(), null);
     }
 
-    /** A few abstain, and some don't use all their votes. */
+    private ClientMessage vote(Slide slide, List<Results.Entry> ideas) {
+        List<Integer> ballot = spend(slide, ideas.size(), new ArrayList<>(all(ideas.size())));
+        return new ClientMessage("answer", null, null, null, slide.id(), null, null, null, null, null, ballot, null, null, null, slide.fingerprint(),
+                ideas.stream().map(Results.Entry::id).toList());
+    }
+
+    /** A valid ballot for an election. */
     private List<Integer> ballot(Slide slide) {
-        int[] votes = new int[slide.choices().size()];
-        List<Integer> open = new ArrayList<>(all(votes.length));
+        List<Integer> open = new ArrayList<>(all(slide.choices().size()));
         if (!slide.mixed()) {
             int start = 0;
             int liked = favourite(slide, open);
@@ -191,6 +201,12 @@ class Bots {
                 }
             }
         }
+        return spend(slide, slide.choices().size(), open);
+    }
+
+    /** A few abstain, and some don't use all their votes. */
+    private List<Integer> spend(Slide slide, int size, List<Integer> open) {
+        int[] votes = new int[size];
         int left = random.nextInt(20) == 0 ? 0 : random.nextInt(4) == 0 ? 1 + random.nextInt(slide.votes()) : slide.votes();
         while (left-- > 0 && !open.isEmpty()) {
             Integer choice = favourite(slide, open);

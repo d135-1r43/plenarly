@@ -76,6 +76,10 @@ const DEMOS: Record<string, { slide: Slide; results: Results }> = {
       ],
     },
   },
+  ideas: {
+    slide: { ...slide('IDEAS', 'Was sollten wir als Verein anpacken?'), votes: 3, perCandidate: 2 },
+    results: { ...EMPTY, people: 44, counts: [31, 12, 27, 27, 8, 5, 14, 2, 1, 0, 3, 2], abstained: 1, entries: ['Flutlicht für den Trainingsplatz', 'Neue Trikots', 'Mehr Angebote für Ältere, zum Beispiel Gymnastik am Vormittag', 'Vereinsheim streichen', 'Sommerfest', 'Eigene App', 'Schnupperwoche für Kinder', 'Grillplatz', 'Podcast', 'Maskottchen', 'Fahrradständer', 'Bessere Webseite'].map((text, id) => ({ id, text })) },
+  },
   'open-few': { slide: slide('OPEN', 'Womit sollten wir aufhören?'), results: { ...EMPTY, people: 2, entries: [{ id: 0, text: 'Alle in CC setzen' }, { id: 1, text: 'Besprechungen ohne Tagesordnung' }] } },
   'open-many': {
     slide: slide('OPEN', 'Womit sollten wir aufhören?'),

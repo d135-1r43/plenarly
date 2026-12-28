@@ -6,8 +6,9 @@ const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
 const LIMIT = 60;
 
 /** How to vote, in one sentence. Lists only matter if there are several. */
-function Rules({ slide }: { slide: Slide }) {
-  const { t: { election: t } } = useLanguage();
+export function Rules({ slide }: { slide: Slide }) {
+  const { t: { election: t, ideas } } = useLanguage();
+  if (slide.kind === 'IDEAS') return <p className="rules">{ideas.rules(slide.votes, slide.perCandidate)}</p>;
   return <p className="rules">{t.rules(slide.votes, slide.perCandidate, slide.lists.length > 1 ? slide.mixed : null)}</p>;
 }
 
@@ -18,11 +19,12 @@ function ballotOf(slide: Slide) {
 }
 
 /** Makes the text smaller until everything fits. Where the height is free, as in the report, nothing shrinks. */
-function useFit() {
+export function useFit(on = true) {
   const box = useRef<HTMLDivElement>(null);
   const fit = () => {
     const el = box.current;
     if (!el) return;
+    if (!on) return void el.style.removeProperty('font-size');
     let size = 1.2;
     do el.style.fontSize = `${size}em`; while (el.scrollHeight > el.clientHeight + 1 && (size *= 0.94) > 0.25);
   };
@@ -75,7 +77,7 @@ export function Cast({ results }: { results: Results | null }) {
   return results.people > 0 && <span>{t.cast(sum(results.counts ?? []), results.abstained ?? 0)}</span>;
 }
 
-interface BallotProps { slide: Slide; mine: number[] | null; closed: boolean; send: (ballot: number[]) => void; children: (sent: boolean) => React.ReactNode }
+export interface BallotProps { slide: Slide; mine: number[] | null; closed: boolean; send: (ballot: number[]) => void; children: (sent: boolean) => React.ReactNode }
 
 /** The ballot on the phone. It only lets people do what the server accepts. */
 export function Ballot({ slide, mine, closed, send, children }: BallotProps) {
@@ -136,7 +138,7 @@ export function Ballot({ slide, mine, closed, send, children }: BallotProps) {
 /** Lists, number of votes and what people may do with them. */
 export function ElectionForm({ slide, update }: { slide: Slide; update: (patch: Partial<Slide>) => void }) {
   const { t: { election: t } } = useLanguage();
-  const { lists, votes, perCandidate } = slide;
+  const { lists, votes } = slide;
   const several = lists.length > 1;
   const change = (i: number, patch: Partial<Slide['lists'][number]>) => update({ lists: lists.with(i, { ...lists[i], ...patch }) });
   const people = candidates(slide).filter((c) => c.trim()).length;
@@ -160,14 +162,22 @@ export function ElectionForm({ slide, update }: { slide: Slide; update: (patch: 
       ))}
       <p className={people > LIMIT ? 'notice' : 'hint'}>{people > LIMIT ? t.tooMany(people, LIMIT) : t.onePerLine}</p>
       {lists.length < 10 && <button type="button" className="btn" onClick={() => update({ lists: [...lists, { name: '', candidates: [] }] })}>{t.addList}</button>}
+      <VotesForm slide={slide} update={update} />
+      {votes > 1 && several && <label className="check"><input type="checkbox" checked={slide.mixed} onChange={(e) => update({ mixed: e.target.checked })} /><span>{t.mix}<small>{t.mixText}</small></span></label>}
+    </>
+  );
+}
+
+/** How many votes everybody has, and whether they may pile up. */
+export function VotesForm({ slide, update }: { slide: Slide; update: (patch: Partial<Slide>) => void }) {
+  const { t: { election, ideas } } = useLanguage();
+  const { votes, perCandidate } = slide;
+  const t = slide.kind === 'IDEAS' ? { ...election, ...ideas.form } : election;
+  return (
+    <>
       <Amount label={t.votes} value={votes} least={1} most={50} onChange={(v) => update({ votes: v, perCandidate: Math.min(perCandidate, v) })} />
-      {votes > 1 && (
-        <>
-          <label className="check"><input type="checkbox" checked={perCandidate > 1} onChange={(e) => update({ perCandidate: e.target.checked ? Math.min(votes, 3) : 1 })} /><span>{t.cumulate}<small>{t.cumulateText}</small></span></label>
-          {perCandidate > 1 && <Amount label={t.perCandidate} value={perCandidate} least={2} most={votes} onChange={(v) => update({ perCandidate: v })} />}
-          {several && <label className="check"><input type="checkbox" checked={slide.mixed} onChange={(e) => update({ mixed: e.target.checked })} /><span>{t.mix}<small>{t.mixText}</small></span></label>}
-        </>
-      )}
+      {votes > 1 && <label className="check"><input type="checkbox" checked={perCandidate > 1} onChange={(e) => update({ perCandidate: e.target.checked ? Math.min(votes, 3) : 1 })} /><span>{t.cumulate}<small>{t.cumulateText}</small></span></label>}
+      {votes > 1 && perCandidate > 1 && <Amount label={t.perCandidate} value={perCandidate} least={2} most={votes} onChange={(v) => update({ perCandidate: v })} />}
     </>
   );
 }

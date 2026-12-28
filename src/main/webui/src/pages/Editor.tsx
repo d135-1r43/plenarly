@@ -5,6 +5,7 @@ import { useLanguage } from '../i18n';
 import { Desk, Problem, useAttempt } from '../ui/Desk';
 import { OpenSession } from '../ui/Invite';
 import { ElectionForm } from '../ui/Election';
+import { VoteForm } from '../ui/Ideas';
 import { LiveBar, Locked, useLive } from '../ui/Live';
 import { EMPTY, SlideView } from '../ui/SlideView';
 
@@ -183,7 +184,8 @@ export default function Editor() {
               <button type="button" className="btn" disabled={!!past} onClick={remove}>{t.remove}</button>
             </div>
             {past && <Locked past={past} onRelease={() => live.release([slide.id])} />}
-            <fieldset className="form" disabled={!!past}><Form slide={slide} update={update} /></fieldset>
+            {past?.votable && <VoteForm slide={slide} update={update} />}
+            <fieldset className="form" disabled={!!past}><Form slide={slide} update={update} voteAbove={!!past?.votable} /></fieldset>
           </section>
         )}
       </div>
@@ -191,8 +193,8 @@ export default function Editor() {
   );
 }
 
-function Form({ slide, update }: { slide: Slide; update: (patch: Partial<Slide>) => void }) {
-  const { t: { editor: t, slide: names, election } } = useLanguage();
+function Form({ slide, update, voteAbove }: { slide: Slide; update: (patch: Partial<Slide>) => void; voteAbove: boolean }) {
+  const { t: { editor: t, slide: names, election, ideas } } = useLanguage();
   const asks = slide.kind !== 'CONTENT';
   const list = slide.kind === 'CHOICE' || slide.kind === 'SCALE';
   const least = slide.kind === 'CHOICE' ? 2 : 1;
@@ -227,6 +229,7 @@ function Form({ slide, update }: { slide: Slide; update: (patch: Partial<Slide>)
           {slide.options.length < 8 && <button type="button" className="btn" onClick={addOption}>{slide.kind === 'CHOICE' ? t.addOption : t.addStatement}</button>}
         </fieldset>
       )}
+      {(slide.kind === 'OPEN' || slide.kind === 'IDEAS') && !voteAbove && <VoteForm slide={slide} update={update} />}
       {slide.kind === 'ELECTION' && <ElectionForm slide={slide} update={update} />}
       {slide.kind === 'SCALE' && (
         <div className="two">
@@ -249,7 +252,7 @@ function Form({ slide, update }: { slide: Slide; update: (patch: Partial<Slide>)
           {slide.multiple && <p className="hint">{t.fanNeedsOne}</p>}
         </fieldset>
       )}
-      {asks && <label className="check"><input type="checkbox" checked={slide.hideResults} onChange={(e) => update({ hideResults: e.target.checked })} /><span>{t.hideResults}{slide.kind === 'ELECTION' && <small>{election.hideText}</small>}</span></label>}
+      {asks && <label className="check"><input type="checkbox" checked={slide.hideResults} onChange={(e) => update({ hideResults: e.target.checked })} /><span>{t.hideResults}{slide.kind === 'ELECTION' && <small>{election.hideText}</small>}{slide.kind === 'IDEAS' && <small>{ideas.hideText}</small>}</span></label>}
       <Picture slide={slide} update={update} />
     </>
   );

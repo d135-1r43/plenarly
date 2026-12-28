@@ -1,7 +1,7 @@
 import { language } from './i18n';
 
-export type Kind = 'CONTENT' | 'CHOICE' | 'WORDS' | 'OPEN' | 'SCALE' | 'ELECTION';
-export const KINDS: Kind[] = ['CONTENT', 'CHOICE', 'ELECTION', 'WORDS', 'SCALE', 'OPEN'];
+export type Kind = 'CONTENT' | 'CHOICE' | 'WORDS' | 'OPEN' | 'SCALE' | 'ELECTION' | 'IDEAS';
+export const KINDS: Kind[] = ['CONTENT', 'CHOICE', 'ELECTION', 'WORDS', 'SCALE', 'OPEN', 'IDEAS'];
 export const STEPS = 5;
 
 export interface Slide {
@@ -12,12 +12,16 @@ export interface Slide {
 }
 export interface Results {
   people: number; counts: number[] | null; ratings: { average: number; count: number; spread: number[] }[] | null;
-  words: { text: string; count: number }[] | null; entries: { id: number; text: string }[] | null; abstained: number | null;
+  words: { text: string; count: number }[] | null; 
+  /** For ideas, `counts` has the votes for each of them, once they may be known. */
+  entries: { id: number; text: string }[] | null; abstained: number | null;
 }
 export interface Question { id: number; text: string; votes: number; answered: boolean; voted: boolean; mine: boolean }
 
 export interface PresenterView {
-  t: 'presenter'; title: string; code: string; index: number; total: number; slide: Slide | null; revealed: boolean;
+  t: 'presenter'; title: string; code: string; index: number; total: number; slide: Slide | null;
+  /** Where a slide with several steps is; see Ideas.tsx. */
+  step: number; revealed: boolean;
   answered: number;
   /** How many could have answered. */
   of: number; results: Results | null; people: number;
@@ -25,7 +29,9 @@ export interface PresenterView {
   invited: number | null; mails: { pending: number; sent: number; failed: number } | null; qaOpen: boolean; questions: Question[];
 }
 export interface AudienceView {
-  t: 'audience'; title: string; index: number; total: number; slide: Slide | null;
+  t: 'audience'; title: string; index: number; total: number; slide: Slide | null; step: number;
+  /** To vote on. Null before that. */
+  ideas: { id: number; text: string }[] | null;
   /** Stands for the slide as it is now. Sent along with the answer, because the presenter can change it at any time. */
   asked: number | null;
   /** An election whose result is on the screen. */
@@ -40,8 +46,8 @@ export interface Draft { title: string; slides: Slide[]; version?: number }
 export interface Deck extends Required<Draft> { id: number; updatedAt: string }
 export interface SessionSummary { id: number; title: string; code: string; running: boolean; startedAt: string; endedAt: string | null; people: number; invited: number | null; deckId: number | null }
 export interface PresenterDesk { id: number; title: string; code: string; presenterKey: string; running: boolean; joinBase: string; deckId: number | null }
-/** A slide that was on the screen or has answers. */
-export interface Past { slide: string; title: string; people: number }
+/** A slide that was on the screen or has answers. `votable`: they survive adding, changing or removing the vote on them. */
+export interface Past { slide: string; title: string; people: number; votable: boolean }
 /** Whether the presentation differs from what the running session has, and what can't simply be changed any more. */
 export interface Changes { pending: boolean; past: Past[] }
 export interface Report {
@@ -134,7 +140,7 @@ export function randomId() {
 export const blankSlide = (kind: Kind): Slide => ({
   id: randomId(), kind, title: '', text: null, image: null, options: kind === 'CHOICE' ? ['', ''] : kind === 'SCALE' ? [''] : [],
   multiple: false, hideResults: kind === 'ELECTION', low: null, high: null, chart: 'BARS',
-  lists: kind === 'ELECTION' ? [{ name: '', candidates: [] }] : [], votes: kind === 'ELECTION' ? 3 : 1, perCandidate: 1, mixed: true,
+  lists: kind === 'ELECTION' ? [{ name: '', candidates: [] }] : [], votes: kind === 'ELECTION' || kind === 'IDEAS' ? 3 : 1, perCandidate: 1, mixed: true,
 });
 
 /** Fan and dots show parts of a whole, so everyone has to have exactly one answer in them. */

@@ -110,7 +110,7 @@ public class Rooms {
      * {@code results} are missing while they are hidden, so they can't show up on the big screen by accident. {@code answered} counts
      * people out of {@code of}: all who are invited, or else all who are here or have answered this slide before they left.
      */
-    record PresenterView(String t, String title, String code, int index, int total, Slide slide, boolean revealed, long answered, int of,
+    record PresenterView(String t, String title, String code, int index, int total, Slide slide, int step, boolean revealed, long answered, int of,
             Results results, int people, Integer invited, InvitationStore.Mails mails, boolean qaOpen, List<Asking> questions) {
     }
 
@@ -118,7 +118,8 @@ public class Rooms {
     record Turnout(int invited, int people, long answered) {
     }
 
-    record AudienceView(String t, String title, int index, int total, Slide slide, Integer asked, boolean closed, Mine mine, Turnout turnout, boolean qaOpen,
+    /** {@code ideas} are there to vote on; null before that. */
+    record AudienceView(String t, String title, int index, int total, Slide slide, int step, List<Results.Entry> ideas, Integer asked, boolean closed, Mine mine, Turnout turnout, boolean qaOpen,
             List<Asking> questions) {
     }
 
@@ -197,6 +198,8 @@ public class Rooms {
     private void steer(Long session, ClientMessage m) {
         switch (m.t()) {
             case "go" -> store.go(session, need(m.index()));
+            case "next" -> store.next(session);
+            case "step" -> store.step(session, need(m.slide()), need(m.index()));
             case "reveal" -> store.reveal(session, need(m.on()));
             case "qa" -> store.openQuestions(session, need(m.on()));
             case "mark" -> store.mark(session, need(m.id()), need(m.state()));
@@ -302,10 +305,10 @@ public class Rooms {
         LiveSession s = now.session();
         Slide slide = s.slide();
         boolean visible = slide != null && s.resultsVisible(slide);
-        Results results = slide == null ? null : Results.of(slide, now.answers());
+        Results results = slide == null ? null : Results.of(slide, now.answers(), s.step(slide));
         Set<String> able = new HashSet<>(here);
         now.answers().forEach(a -> able.add(a.participant));
-        return new PresenterView("presenter", s.title, s.code, s.slideIndex, s.slides.size(), slide, visible,
+        return new PresenterView("presenter", s.title, s.code, s.slideIndex, s.slides.size(), slide, slide == null ? 0 : s.step(slide), visible,
                 results == null ? 0 : results.people(), s.invited == null ? able.size() : s.invited,
                 visible ? results : null, here.size(), s.invited, now.mails(), s.qaOpen, questions(now, null));
     }
@@ -313,12 +316,14 @@ public class Rooms {
     private static AudienceView audienceView(Snapshot now, String participant, Turnout turnout) {
         LiveSession s = now.session();
         Slide slide = s.slide();
-        return new AudienceView("audience", s.title, s.slideIndex, s.slides.size(), slide,
-                slide == null ? null : slide.fingerprint(), slide != null && s.closed(slide), slide == null ? null : mine(now, slide, participant),
+        int step = slide == null ? LiveSession.COLLECT : s.step(slide);
+        List<Results.Entry> ideas = step == LiveSession.COLLECT ? null : Results.ideas(now.answers());
+        return new AudienceView("audience", s.title, s.slideIndex, s.slides.size(), slide, step, ideas,
+                slide == null ? null : slide.fingerprint(), slide != null && s.closed(slide), slide == null ? null : mine(now, slide, participant, ideas),
                 turnout, s.qaOpen, questions(now, participant));
     }
 
-    private static Mine mine(Snapshot now, Slide slide, String participant) {
+    private static Mine mine(Snapshot now, Slide slide, String participant, List<Results.Entry> ideas) {
         List<Answer> own = now.answers().stream().filter(a -> a.participant.equals(participant)).toList();
         List<Integer> ratings = new ArrayList<>();
         if (slide.kind() == Slide.Kind.SCALE) {
@@ -328,7 +333,7 @@ public class Rooms {
             }
         }
         return new Mine(slide.kind() == Slide.Kind.CHOICE ? own.stream().map(a -> a.item).sorted().toList() : List.of(), ratings,
-                own.stream().filter(a -> a.text != null).map(a -> a.text).toList(), ballot(slide, own));
+                own.stream().filter(a -> a.text != null).map(a -> a.text).toList(), ideas == null ? ballot(slide, own) : ballot(ideas, own));
     }
 
     private static List<Integer> ballot(Slide slide, List<Answer> own) {
@@ -339,6 +344,13 @@ public class Rooms {
         Arrays.fill(votes, 0);
         own.stream().filter(a -> a.item != null).forEach(a -> votes[a.item] = a.amount);
         return List.of(votes);
+    }
+
+    /** Null before voting. */
+    private static List<Integer> ballot(List<Results.Entry> ideas, List<Answer> own) {
+        List<Answer> votes = own.stream().filter(a -> a.text == null).toList();
+        return votes.isEmpty() ? null : ideas.stream()
+                .map(i -> votes.stream().filter(a -> i.id().equals(a.idea)).map(a -> a.amount).findFirst().orElse(0)).toList();
     }
 
     private static List<Asking> questions(Snapshot now, String participant) {

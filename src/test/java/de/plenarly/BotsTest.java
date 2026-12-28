@@ -41,17 +41,20 @@ class BotsTest {
         JsonObject board = slide("board", "ELECTION", "Who?").put("votes", 3).put("perCandidate", 2).put("mixed", false)
                 .put("lists", new JsonArray().add(group("Red", "Ada", "Bo")).add(group("Blue", "Cy", "Di")));
         JsonObject session = Api.open("alice", deck("Trial", board, slide("poll", "CHOICE", "Where?", "Here", "There").put("multiple", true),
-                slide("rating", "SCALE", "How?", "Food", "Music"), slide("words", "WORDS", "What?"), slide("open", "OPEN", "Why?")));
+                slide("rating", "SCALE", "How?", "Food", "Music"), slide("words", "WORDS", "What?"), slide("open", "OPEN", "Why?"),
+                slide("ideas", "IDEAS", "What next?").put("votes", 3).put("perCandidate", 2)));
         LiveClient stage = stage(session);
         stage.send(bots(20));
         stage.await(m -> Integer.valueOf(20).equals(m.getInteger("people")));
 
-        List<String> slides = List.of("board", "poll", "rating", "words", "open");
+        List<String> slides = List.of("board", "poll", "rating", "words", "open", "ideas");
         for (int i = 0; i < slides.size(); i++) {
             String id = slides.get(i);
             stage.send(new JsonObject().put("t", "go").put("index", i));
             stage.await(m -> m.getJsonObject("slide") != null && id.equals(m.getJsonObject("slide").getString("id")) && m.getLong("answered") == 20);
         }
+        stage.send(new JsonObject().put("t", "next"));
+        stage.await(m -> m.getInteger("step") == 1 && m.getLong("answered") == 20);
         stage.send(bots(0));
         JsonObject empty = stage.await(m -> m.getInteger("people") == 0);
         assertEquals(0, empty.getLong("answered"));

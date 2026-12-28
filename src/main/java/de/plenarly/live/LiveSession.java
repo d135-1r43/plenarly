@@ -20,6 +20,11 @@ public class LiveSession extends PanacheEntity {
     /** Before the first slide, while people are joining. */
     public static final int LOBBY = -1;
 
+    /** The steps of {@link Slide.Kind#IDEAS}. All other slides stay at the first. */
+    public static final int COLLECT = 0;
+    public static final int VOTE = 1;
+    public static final int RANKING = 2;
+
     @Column(nullable = false, updatable = false)
     public String owner;
 
@@ -52,6 +57,10 @@ public class LiveSession extends PanacheEntity {
     @Column(nullable = false, columnDefinition = "text")
     public String shown = "";
 
+    /** How far slides with several steps have come, as "slide:step" separated by spaces. */
+    @Column(nullable = false, columnDefinition = "text")
+    public String steps = "";
+
     @Column(nullable = false)
     public boolean qaOpen;
 
@@ -79,12 +88,26 @@ public class LiveSession extends PanacheEntity {
     }
 
     public boolean resultsVisible(Slide slide) {
-        return !slide.hideResults() || ids(revealed).contains(slide.id());
+        return !slide.hideResults() || ids(revealed).contains(slide.id()) || step(slide) != COLLECT;
     }
 
     /** Nobody votes knowing the result: once it is shown, an election with hidden results takes no more ballots. */
     boolean closed(Slide slide) {
-        return slide.kind() == Slide.Kind.ELECTION && slide.hideResults() && resultsVisible(slide);
+        return slide.kind() == Slide.Kind.ELECTION && slide.hideResults() && resultsVisible(slide) || step(slide) == RANKING;
+    }
+
+    public int step(Slide slide) {
+        return slide.kind() != Slide.Kind.IDEAS ? COLLECT : ids(steps).stream().filter(s -> s.startsWith(slide.id() + ":"))
+                .mapToInt(s -> Integer.parseInt(s.substring(s.indexOf(':') + 1))).findFirst().orElse(COLLECT);
+    }
+
+    void step(Slide slide, int step) {
+        Set<String> all = ids(steps);
+        all.removeIf(s -> s.startsWith(slide.id() + ":"));
+        if (step != COLLECT) {
+            all.add(slide.id() + ":" + step);
+        }
+        steps = String.join(" ", all);
     }
 
     void reveal(Slide slide, boolean on) {
@@ -101,6 +124,7 @@ public class LiveSession extends PanacheEntity {
     void forget(Slide slide) {
         shown = with(shown, slide, false);
         revealed = with(revealed, slide, false);
+        step(slide, COLLECT);
     }
 
     private static String with(String list, Slide slide, boolean on) {

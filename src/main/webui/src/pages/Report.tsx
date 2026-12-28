@@ -40,7 +40,7 @@ export default function Report() {
             {data.slides.filter((s) => s.slide.kind !== 'CONTENT').map(({ slide, results }) => (
               <section key={slide.id} className="reported">
                 <p className="where">{t.slide(data.slides.findIndex((s) => s.slide.id === slide.id) + 1)}</p>
-                <SlideView slide={{ ...slide, image: null }} results={results} of={data.invited} />
+                <SlideView slide={{ ...slide, image: null }} results={results} of={data.invited} whole />
               </section>
             ))}
             <section className="reported">

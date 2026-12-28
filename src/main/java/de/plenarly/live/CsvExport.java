@@ -29,15 +29,17 @@ final class CsvExport {
         Map<String, Integer> people = new HashMap<>();
         if (secret) {
             answers = answers.stream().sorted(Comparator.comparing((Answer a) -> a.item, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(a -> a.idea, Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparing(a -> a.amount, Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparing(a -> a.text, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
         }
+        Map<Long, String> ideas = answers.stream().filter(a -> a.text != null).collect(Collectors.toMap(a -> a.id, a -> a.text));
         Map<String, List<Answer>> bySlide = answers.stream().collect(Collectors.groupingBy(a -> a.slideId));
         for (int i = 0; i < s.slides.size(); i++) {
             Slide slide = s.slides.get(i);
             for (Answer a : bySlide.getOrDefault(slide.id(), List.of())) {
                 row(csv, separator, List.of(i + 1, slide.title(), type(slide.kind(), german), secret ? "" : person(people, a.participant),
-                        answer(slide, a, german), a.amount == null ? "" : a.amount, yes(a.hidden, german),
+                        answer(slide, a, ideas, german), a.amount == null ? "" : a.amount, yes(a.hidden, german),
                         secret ? "" : a.createdAt.truncatedTo(ChronoUnit.SECONDS)));
             }
         }
@@ -49,7 +51,10 @@ final class CsvExport {
         return csv.toString();
     }
 
-    private static String answer(Slide slide, Answer a, boolean german) {
+    private static String answer(Slide slide, Answer a, Map<Long, String> ideas, boolean german) {
+        if (a.idea != null) {
+            return ideas.get(a.idea);
+        }
         if (a.item != null) {
             return slide.choices().get(a.item);
         }
@@ -72,6 +77,7 @@ final class CsvExport {
             case OPEN -> german ? "Offene Frage" : "Open question";
             case SCALE -> german ? "Bewertung" : "Rating";
             case ELECTION -> german ? "Wahl" : "Election";
+            case IDEAS -> german ? "Ideensammlung" : "Ideas";
         };
     }
 

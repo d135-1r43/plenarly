@@ -65,8 +65,8 @@ export default function Home() {
           <h2>{t.qa}</h2>
           <p>{t.qaText}</p>
         </div>
-        <ul className="asked">
-          {t.qaSamples.map(([text, votes]) => <li key={text}><span className="count" aria-label={all.slide.votes(votes)}>{n(votes)}</span><p>{text}</p></li>)}
+        <ul className="asked wanted">
+          {t.qaSamples.map(([text, votes]) => <li key={text}><p>{text}</p><p className="backing">{t.qaBacking(n(votes))}</p></li>)}
         </ul>
       </section>
 
@@ -112,7 +112,7 @@ function Vote() {
 }
 
 function specimen(kind: Kind, { home: { samples: s } }: Texts): { slide: Slide; results: Results } {
-  const [title, ...rest] = { CONTENT: s.welcome, CHOICE: s.poll, WORDS: s.words, SCALE: s.rating, OPEN: s.open, ELECTION: s.election }[kind];
+  const [title, ...rest] = { CONTENT: s.welcome, CHOICE: s.poll, WORDS: s.words, SCALE: s.rating, OPEN: s.open, ELECTION: s.election, IDEAS: s.ideas }[kind];
   const slide: Slide = {
     id: kind, kind, title, text: kind === 'CONTENT' ? rest[0] : null, image: null, options: kind === 'CHOICE' || kind === 'SCALE' ? rest : [],
     multiple: false, hideResults: false, low: s.low, high: s.high, chart: 'BARS',
@@ -128,6 +128,7 @@ function specimen(kind: Kind, { home: { samples: s } }: Texts): { slide: Slide; 
       ],
     },
     ELECTION: { ...EMPTY, people: 48, counts: [51, 26, 38, 23], abstained: 1 },
+    IDEAS: { ...EMPTY, people: 44, entries: rest.map((text, id) => ({ id, text })), counts: [58, 41, 19], abstained: 2 },
     OPEN: { ...EMPTY, people: 3, entries: rest.map((text, id) => ({ id, text })) },
   };
   return { slide, results: results[kind] };

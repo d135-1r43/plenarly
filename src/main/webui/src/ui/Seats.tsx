@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 const OUTER = 98;
 /** More dots than this can no longer be told apart. */
@@ -43,7 +43,7 @@ export const votesPerDot = (total: number) => Math.max(1, Math.ceil(total / MOST
 interface Props {
   /** Everyone who could vote. Those who haven't stay pale. */
   total: number;
-  groups: { name: string; count: number }[];
+  groups: { name: string; count: number; state?: string }[];
   label: string;
   children?: ReactNode;
 }
@@ -58,8 +58,12 @@ export function Seats({ total, groups, label, children }: Props) {
     <div className="seats">
       <svg viewBox="-107 -107 214 116" role="img" aria-label={label}>
         {places.map(({ x, y }, i) => {
-          const group = groups[ends.findIndex((end) => i < end)];
-          return <circle key={i} className={group?.name ?? 'vacant'} cx={x.toFixed(2)} cy={y.toFixed(2)} r={radius.toFixed(2)} />;
+          const g = ends.findIndex((end) => i < end);
+          const group = groups[g];
+          // Its dots rise one after the other, but all of them within a quarter of a second
+          const from = ends[g - 1] ?? 0;
+          const wave = group?.state === 'picked' ? Math.round(((i - from) / (ends[g] - from)) * 250) : 0;
+          return <circle key={i} className={group ? `${group.name} ${group.state ?? ''}` : 'vacant'} data-group={group?.name} style={{ '--wave': `${wave}ms` } as CSSProperties} cx={x.toFixed(2)} cy={y.toFixed(2)} r={radius.toFixed(2)} />;
         })}
       </svg>
       <div className="well">{children}</div>

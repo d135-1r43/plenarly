@@ -36,7 +36,9 @@ public record Slide(
         Boolean mixed) {
 
     public enum Kind {
-        CONTENT, CHOICE, WORDS, OPEN, SCALE, ELECTION
+        CONTENT, CHOICE, WORDS, OPEN, SCALE, ELECTION,
+        /** An open question whose answers are voted on afterwards. */
+        IDEAS
     }
 
     /** How the result of a poll is drawn. */
@@ -69,7 +71,7 @@ public record Slide(
             case CONTENT -> !title.isBlank() || text != null && !text.isBlank() || image != null;
             case CHOICE -> !title.isBlank() && filled >= 2;
             case SCALE -> !title.isBlank() && filled >= 1;
-            case WORDS, OPEN -> !title.isBlank();
+            case WORDS, OPEN, IDEAS -> !title.isBlank();
             case ELECTION -> {
                 List<Group> used = filled(lists);
                 long candidates = used.stream().mapToLong(g -> g.candidates().size()).sum();
@@ -86,9 +88,7 @@ public record Slide(
 
     /** Whether somebody may vote like this: {@code ballot} has the votes for each candidate. All zero means abstaining. */
     public boolean allows(List<Integer> ballot) {
-        if (ballot == null || ballot.size() != choices().size()
-                || ballot.stream().anyMatch(v -> v == null || v < 0 || v > perCandidate)
-                || ballot.stream().mapToInt(Integer::intValue).sum() > votes) {
+        if (!allows(ballot, choices().size())) {
             return false;
         }
         int at = 0;
@@ -99,6 +99,26 @@ public record Slide(
             at = end;
         }
         return mixed || touched <= 1;
+    }
+
+    /** The same without lists, for {@code size} things to vote on. */
+    public boolean allows(List<Integer> ballot, int size) {
+        return ballot != null && ballot.size() == size && ballot.stream().noneMatch(v -> v == null || v < 0 || v > perCandidate)
+                && ballot.stream().mapToInt(Integer::intValue).sum() <= votes;
+    }
+
+    /** People write answers to it in their own words. */
+    public boolean open() {
+        return kind == Kind.OPEN || kind == Kind.IDEAS;
+    }
+
+    /** Whether only the vote on the answers is different, if there is one at all. The answers fit both slides then. */
+    public boolean asksTheSame(Slide other) {
+        return open() && other.open() && withoutVote().equals(other.withoutVote());
+    }
+
+    private Slide withoutVote() {
+        return new Slide(id, Kind.OPEN, title, text, image, options, multiple, hideResults, low, high, chart, lists, 1, 1, mixed);
     }
 
     private static List<Group> filled(List<Group> lists) {

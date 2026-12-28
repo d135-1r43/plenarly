@@ -17,8 +17,10 @@ export const de: Texts = {
     WORDS: { name: 'Wortwolke', about: 'Bis zu drei Wörter pro Person' },
     SCALE: { name: 'Bewertung', about: 'Aussagen auf einer Skala von 1 bis 5' },
     OPEN: { name: 'Offene Frage', about: 'Antworten in eigenen Worten' },
+    IDEAS: { name: 'Ideensammlung', about: 'Antworten sammeln, darüber abstimmen, Rangliste zeigen' },
   },
   slide: {
+    outOf: (votes) => `von ${votes}`,
     ballots: (n, of) => (of != null ? `${n}/${of} Stimmzettel` : n === 1 ? '1 Stimmzettel' : `${n} Stimmzettel`),
     turnout: (n, of) => `${n} von ${of} haben geantwortet`,
     untitled: 'Folie ohne Titel', perDot: (n) => `Ein Punkt steht für ${n} Stimmen`, option: (n) => `Option ${n}`, votes: (n, of) => (of != null ? `${n}/${of} Stimmen` : n === 1 ? '1 Stimme' : `${n} Stimmen`),
@@ -38,7 +40,8 @@ export const de: Texts = {
       words: ['Was macht eine gute Sitzung aus?', 'Vorbereitung', 'Tagesordnung', 'Ehrlichkeit', 'Pausen', 'Beschlüsse', 'Humor', 'Pünktlichkeit', 'Zuhören'],
       rating: ['Wie erleben Sie das neue Büro?', 'Ich kann mich konzentrieren', 'Ich treffe die richtigen Leute', 'Der Weg lohnt sich'], low: 'Stimme nicht zu', high: 'Stimme zu',
       election: ['Wer soll in den Vorstand?', 'Anna Berger', 'Ben Huber', 'Cem Yilmaz', 'Dora Lang'],
-    open: ['Womit sollten wir aufhören?', 'Sitzungen ohne Tagesordnung', 'Denselben Bericht an drei Abteilungen schicken', 'Entscheidungen nach 17 Uhr'],
+      ideas: ['Was packen wir als Nächstes an?', 'Flutlicht für den Trainingsplatz', 'Schnupperwoche für Kinder', 'Vereinsheim streichen'],
+      open: ['Womit sollten wir aufhören?', 'Sitzungen ohne Tagesordnung', 'Denselben Bericht an drei Abteilungen schicken', 'Entscheidungen nach 17 Uhr'],
     },
     how: 'So läuft eine Sitzung ab',
     steps: [
@@ -46,8 +49,9 @@ export const de: Texts = {
       ['Code zeigen', 'Das Publikum scannt ihn oder tippt sechs Ziffern ein. Sie sehen, wie sich die Plätze füllen.'],
       ['Über die Antworten sprechen', 'Ergebnisse erscheinen live oder bleiben verdeckt, bis Sie sie zeigen. Danach können Sie alles nachlesen und herunterladen.'],
     ],
-    qa: 'Auch die letzte Reihe fragt mit',
-    qaText: 'Während der ganzen Sitzung können alle Fragen einreichen und die Fragen anderer unterstützen. Die gefragtesten rücken nach oben. Sie haken sie ab oder nehmen sie von der Leinwand.',
+    qa: 'Das Publikum stellt eigene Fragen',
+    qaText: 'Alle können jederzeit am Smartphone eine Frage schreiben. Wer dasselbe wissen will, tippt auf „Unterstützen“. So sehen Sie, was die meisten beschäftigt, und beantworten das zuerst.',
+    qaBacking: (n) => `${n} Personen wollen das auch wissen`,
     qaSamples: [['Bleibt die Kantine während des Umbaus geöffnet?', 34], ['Wer entscheidet über Homeoffice-Tage?', 21], ['Bekommen wir die Folien im Anschluss?', 8]],
     privacy: 'Was mit den Antworten geschieht',
     privacyText: [
@@ -94,6 +98,12 @@ export const de: Texts = {
     listName: (n) => `Name der Liste ${n}`, addList: 'Weitere Liste', removeList: (n) => `Liste ${n} entfernen`, votes: 'Stimmen pro Person',
     cumulate: 'Kumulieren', cumulateText: 'Mehrere Stimmen für dieselbe Person', perCandidate: 'Höchstens für dieselbe Person', mix: 'Panaschieren', mixText: 'Stimmen auf mehrere Listen verteilen', hideText: 'Sobald das Ergebnis zu sehen ist, ist die Wahl geschlossen.',
   },
+  ideas: {
+    steps: ['Sammeln', 'Wählen', 'Rangliste'], others: (n) => (n === 1 ? 'und 1 weitere' : `und ${n} weitere`),
+    rules: (votes, per) => `${votes === 1 ? 'Sie haben 1 Stimme' : `Sie haben ${votes} Stimmen, ${per === 1 ? 'höchstens 1 für dieselbe Antwort' : per === votes ? 'auch alle für dieselbe Antwort' : `höchstens ${per} für dieselbe Antwort`}`}.`,
+    form: { cumulateText: 'Mehrere Stimmen für dieselbe Antwort', perCandidate: 'Höchstens für dieselbe Antwort' },
+    convert: 'Danach über die Antworten abstimmen', convertText: 'Alle wählen ihre Favoriten, dann kommt die Rangliste.', hideText: 'Beim Wählen sind die Antworten für alle zu sehen.',
+  },
   editor: {
     title: 'Titel der Präsentation', slides: 'Folien', add: 'Folie hinzufügen', preview: 'Vorschau', settings: 'Einstellungen der Folie', heading: 'Titel', question: 'Frage', text: 'Text', more: 'Erläuterung (optional)',
     image: 'Bild', addImage: 'Bild auswählen', removeImage: 'Bild entfernen', uploading: 'Wird hochgeladen…', tooBig: 'Das Bild ist größer als 5 MB. Wählen Sie ein kleineres.',
@@ -115,6 +125,7 @@ export const de: Texts = {
   },
   present: {
     edit: 'Bearbeiten', editText: 'Folien in einem neuen Tab ändern', closeElection: 'Wahl schließen und Ergebnis zeigen', reopenElection: 'Ergebnis verdecken und Wahl öffnen',
+    startVote: 'Wahl starten', showRanking: 'Wahl schließen und Rangliste zeigen', collectMore: 'Weiter sammeln', reopenVote: 'Wahl wieder öffnen',
     invitedOnly: 'Nur für Eingeladene', personalLink: 'Öffnen Sie den Link aus Ihrer E‑Mail.', present: (n, of) => `${n} von ${of} sind da`, sending: (n, of) => `E-Mails werden verschickt: ${n} von ${of}`, sentAll: (n) => (n === 1 ? '1 E-Mail verschickt' : `${n} E-Mails verschickt`), undelivered: (n) => (n === 1 ? '1 E-Mail ging nicht raus' : `${n} E-Mails gingen nicht raus`), inviteMore: 'Weitere einladen', checkMails: 'E-Mails prüfen',
     joinAt: 'Teilnehmen unter', code: 'Code', qr: 'QR-Code zum Teilnehmen', seated: (n) => (n === 0 ? 'Noch ist niemand da' : `${people(n)} im Saal`),
     start: 'Starten', previous: 'Vorherige Folie', next: 'Nächste Folie', lobby: 'Beitrittsseite', reveal: 'Ergebnisse zeigen', conceal: 'Ergebnisse verdecken', questions: 'Fragen', fullscreen: 'Vollbild',
