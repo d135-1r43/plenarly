@@ -27,7 +27,7 @@ export const de: Texts = {
     title: 'Fragen Sie den ganzen Saal.',
     lede: 'Plenarly bringt Live-Umfragen, Wortwolken und Publikumsfragen in Ihre Präsentation. Geantwortet wird am Smartphone, ohne App und ohne Konto.',
     create: 'Konto erstellen', open: 'Präsentationen öffnen',
-    demo: { question: 'Wann soll die Sitzung beginnen?', options: ['Um 9 Uhr', 'Um 10 Uhr', 'Nach dem Essen'], before: 'Ein Beispielpublikum mit 72 Personen. Nehmen Sie Platz und stimmen Sie ab.', after: 'Der weiße Platz ist Ihrer. Sie können sich noch umentscheiden.' },
+    demo: { question: 'Wann soll die Sitzung beginnen?', options: ['Um 9 Uhr', 'Um 10 Uhr', 'Nach dem Essen'], before: 'Ein Beispielpublikum mit 72 Personen. Stimmen Sie mit ab.', after: 'Ihre Stimme zählt mit. Sie können sich noch umentscheiden.' },
     kinds: 'Was Sie fragen können',
     kindsText: 'Jede Folie ist ein Gedanke: etwas, das Sie sagen, oder etwas, das Sie fragen. Die Ergebnisse wachsen auf der Leinwand, während die Antworten eintreffen.',
     samples: {

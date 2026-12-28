@@ -5,6 +5,7 @@ import { useLanguage, type Texts } from '../i18n';
 import { Logo, wasSignedIn } from '../ui/Desk';
 import { Hall } from '../ui/Hall';
 import { LanguageSelect } from '../ui/LanguageSelect';
+import { useRolling } from '../ui/motion';
 import { EMPTY, SlideView } from '../ui/SlideView';
 
 /** Votes of the example audience in the hero. */
@@ -15,8 +16,8 @@ export default function Home() {
   const { t: { home: t, nav, kinds }, t: all, n } = useLanguage();
   const [kind, setKind] = useState<Kind>('CHOICE');
   const start = wasSignedIn()
-    ? <Link className="btn gold big" to="/decks">{t.open}</Link>
-    : <a className="btn gold big" href={registerUrl()}>{t.create}</a>;
+    ? <Link className="btn call big" to="/decks">{t.open}</Link>
+    : <a className="btn call big" href={registerUrl()}>{t.create}</a>;
   const sample = specimen(kind, all);
   return (
     <div className="landing">
@@ -83,30 +84,24 @@ export default function Home() {
   );
 }
 
-/** The hero is the product: visitors vote, and their seat changes colour. */
+/** The hero is the product: visitors vote, and the shares in the hall shift. */
 function Vote() {
   const { t: { home: { demo }, slide }, n } = useLanguage();
   const [mine, setMine] = useState<number | null>(null);
   const votes = VOTES.map((v, i) => v + (mine === i ? 1 : 0));
   const total = votes.reduce((a, b) => a + b, 0);
-  const ends = votes.map((_, i) => votes.slice(0, i + 1).reduce((a, b) => a + b, 0));
-  const seat = (i: number) => {
-    const group = ends.findIndex((end) => i < end);
-    if (group < 0) return 'free';
-    // The visitor sits at the edge of their group
-    return `vote${group} ${mine === group && i === ends[group] - 1 ? 'you' : ''}`;
-  };
+  const shown = Math.round(useRolling(total, 900));
   return (
     <div className="demo">
-      <Hall total={SEATS} seatClass={seat} label={demo.options.map((o, i) => `${o}: ${slide.votes(votes[i])}`).join(', ')}>
-        <strong>{n(total)}</strong><span>{slide.votes(total).replace(/^\S+ /, '')}</span>
+      <Hall total={SEATS} groups={votes.map((count, i) => ({ name: `vote${i}`, count }))} label={demo.options.map((o, i) => `${o}: ${slide.votes(votes[i])}`).join(', ')}>
+        <strong>{n(shown)}</strong><span>{slide.votes(total).replace(/^\S+ /, '')}</span>
       </Hall>
       <fieldset>
         <legend>{demo.question}</legend>
         <div className="ballot">
           {demo.options.map((option, i) => (
             <button key={option} type="button" aria-pressed={mine === i} onClick={() => setMine(i)}>
-              <i className={`key vote${i}`} aria-hidden="true" /><span>{option}</span><b>{n(votes[i])}</b>
+              <i className={`key vote${i}`} aria-hidden="true" /><span>{option}</span><span className="count"><b key={votes[i]}>{n(votes[i])}</b></span>
             </button>
           ))}
         </div>

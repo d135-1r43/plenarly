@@ -1,5 +1,6 @@
 import { imageUrl, STEPS, type Results, type Slide } from '../api';
 import { useLanguage } from '../i18n';
+import { useRolling } from './motion';
 
 interface Props {
   slide: Slide;
@@ -41,7 +42,7 @@ function Chart({ slide, results, onHide }: Required<Pick<Props, 'slide'>> & { re
           {slide.options.map((option, i) => (
             <li key={i}>
               <span className={option ? '' : 'faint'}>{option || t.option(i + 1)}</span>
-              <span className="value">{Math.round(share(counts[i]))}&#8239;% <small>({n(counts[i])})</small></span>
+              <span className="value"><Percent of={share(counts[i])} />&#8239;% <small>({n(counts[i])})</small></span>
               <span className="track"><i style={{ width: `${share(counts[i])}%` }} /></span>
             </li>
           ))}
@@ -96,6 +97,8 @@ function Chart({ slide, results, onHide }: Required<Pick<Props, 'slide'>> & { re
     default: return null;
   }
 }
+
+const Percent = ({ of }: { of: number }) => <>{Math.round(useRolling(of))}</>;
 
 const Hide = ({ label, onClick }: { label: string; onClick: () => void }) => (
   <button type="button" className="hide" aria-label={label} title={label} onClick={onClick}>

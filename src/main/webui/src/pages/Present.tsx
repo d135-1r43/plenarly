@@ -5,7 +5,8 @@ import { api, ApiError, signInAgain, spaced, type PresenterDesk, type PresenterV
 import { useLanguage } from '../i18n';
 import { useRoom } from '../room';
 import { Confirm } from '../ui/Desk';
-import { arrivals, Hall } from '../ui/Hall';
+import { Hall } from '../ui/Hall';
+import { useShuffle } from '../ui/motion';
 import { SlideView } from '../ui/SlideView';
 
 /** The big screen. It is also where the presenter steers, by keyboard, clicker or the bar at the bottom. */
@@ -25,7 +26,7 @@ export default function Present() {
   const { view, ended, online, send } = useRoom<PresenterView>(desk?.code, hello);
   useEffect(() => { if (ended) go(`/sessions/${id}`, { replace: true }); }, [ended, id, go]);
 
-  if (gone) return <main className="stage lonely"><h1>{t.gone}</h1><Link className="btn gold" to="/sessions">{t.back}</Link></main>;
+  if (gone) return <main className="stage lonely"><h1>{t.gone}</h1><Link className="btn call" to="/sessions">{t.back}</Link></main>;
   if (!desk || !view) return <main className="stage" />;
   return <Stage desk={desk} view={view} online={online} send={send} />;
 }
@@ -86,17 +87,17 @@ function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: Presen
 
       {!online && <p className="offline" role="alert">{t.offline}</p>}
       <footer className="controls" title={t.keys}>
-        <button type="button" className="btn dark icon" disabled={index < 0} aria-label={index === 0 ? t.lobby : t.previous} title={index === 0 ? t.lobby : t.previous} onClick={() => turn(-1)}><Arrow back /></button>
+        <button type="button" className="btn quiet icon" disabled={index < 0} aria-label={index === 0 ? t.lobby : t.previous} title={index === 0 ? t.lobby : t.previous} onClick={() => turn(-1)}><Arrow back /></button>
         <span className="position">{index < 0 ? t.lobby : `${n(index + 1)} / ${n(total)}`}</span>
         {index < 0
-          ? <button type="button" className="btn gold" onClick={() => turn(1)}>{t.start}</button>
-          : <button type="button" className="btn dark icon" disabled={index >= total - 1} aria-label={t.next} title={t.next} onClick={() => turn(1)}><Arrow /></button>}
-        {slide?.hideResults && slide.kind !== 'CONTENT' && <button type="button" className={`btn ${view.revealed ? 'dark' : 'gold'}`} onClick={reveal}>{view.revealed ? t.conceal : t.reveal}</button>}
+          ? <button type="button" className="btn call" onClick={() => turn(1)}>{t.start}</button>
+          : <button type="button" className="btn quiet icon" disabled={index >= total - 1} aria-label={t.next} title={t.next} onClick={() => turn(1)}><Arrow /></button>}
+        {slide?.hideResults && slide.kind !== 'CONTENT' && <button type="button" className={`btn ${view.revealed ? 'quiet' : 'call'}`} onClick={reveal}>{view.revealed ? t.conceal : t.reveal}</button>}
         <span className="gap" />
         <span className="position">{t.seated(view.people)}</span>
-        <button type="button" className="btn dark" aria-expanded={asking} onClick={() => setAsking(!asking)}>{t.questions}{open > 0 && <b className="badge">{n(open)}</b>}</button>
-        <button type="button" className="btn dark" onClick={fullscreen}>{t.fullscreen}</button>
-        <button type="button" className="btn dark" onClick={() => setEnding(true)}>{t.end}</button>
+        <button type="button" className="btn quiet" aria-expanded={asking} onClick={() => setAsking(!asking)}>{t.questions}{open > 0 && <b className="badge" key={open}>{n(open)}</b>}</button>
+        <button type="button" className="btn quiet" onClick={fullscreen}>{t.fullscreen}</button>
+        <button type="button" className="btn quiet" onClick={() => setEnding(true)}>{t.end}</button>
       </footer>
       {ending && <Confirm title={t.sure} text={t.sureText} action={t.confirm} onClose={() => setEnding(false)} onConfirm={() => send({ t: 'end' })} />}
     </main>
@@ -106,8 +107,7 @@ function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: Presen
 function Lobby({ view, address, url }: { view: PresenterView; address: string; url: string }) {
   const { t: { present: t } } = useLanguage();
   // There is always some room left
-  const seats = Math.max(70, Math.ceil((view.people * 1.2) / 35) * 35);
-  const place = useMemo(() => arrivals(seats), [seats]);
+  const seats = Math.max(80, Math.ceil((view.people * 1.2) / 40) * 40);
   return (
     <div className="lobby">
       <div className="invite">
@@ -115,23 +115,24 @@ function Lobby({ view, address, url }: { view: PresenterView; address: string; u
         <p>{t.joinAt} <strong>{address}/join</strong></p>
         <p className="bigcode" aria-label={`${t.code} ${view.code}`}>{spaced(view.code)}</p>
       </div>
-      <Hall total={seats} seatClass={(i) => (place[i] < view.people ? 'taken' : 'free')} label={t.seated(view.people)}><span>{t.seated(view.people)}</span></Hall>
+      <Hall total={seats} groups={[{ name: 'taken', count: view.people }]} label={t.seated(view.people)}><span>{t.seated(view.people)}</span></Hall>
     </div>
   );
 }
 
 function Questions({ view, send, onClose }: { view: PresenterView; send: (m: object) => boolean; onClose: () => void }) {
   const { t: { present: t, slide }, n } = useLanguage();
+  const list = useShuffle<HTMLUListElement>();
   const mark = (id: number, state: string) => send({ t: 'mark', id, state });
   return (
     <aside className="questions" aria-label={t.questions}>
-      <div className="questionshead"><h2>{t.questions}</h2><button type="button" className="btn dark" onClick={onClose}>{t.close}</button></div>
+      <div className="questionshead"><h2>{t.questions}</h2><button type="button" className="btn quiet" onClick={onClose}>{t.close}</button></div>
       <label className="check"><input type="checkbox" checked={view.qaOpen} onChange={(e) => send({ t: 'qa', on: e.target.checked })} />{t.acceptQuestions}</label>
       {!view.questions.length && <p className="faint">{view.qaOpen ? t.noQuestions : t.closed}</p>}
-      <ul className="asked">
+      <ul className="asked" ref={list}>
         {view.questions.map((q) => (
           <li key={q.id} className={q.answered ? 'done' : ''}>
-            <span className="count" aria-label={slide.votes(q.votes)}>{n(q.votes)}</span>
+            <span className="count" aria-label={slide.votes(q.votes)}><b key={q.votes}>{n(q.votes)}</b></span>
             <div>
               <p>{q.text}{q.answered && <span className="tag">{t.done}</span>}</p>
               <div className="moderate">

@@ -4,6 +4,7 @@ import { imageUrl, randomId, STEPS, type AudienceView, type Slide } from '../api
 import { useLanguage } from '../i18n';
 import { useRoom } from '../room';
 import { Logo } from '../ui/Desk';
+import { useShuffle } from '../ui/motion';
 
 type Send = (m: object) => boolean;
 
@@ -54,7 +55,7 @@ export default function Attend() {
       </main>
       <nav className="tabs">
         <button type="button" aria-pressed={tab === 'slide'} onClick={() => setTab('slide')}>{t.slide}</button>
-        <button type="button" aria-pressed={tab === 'questions'} onClick={() => setTab('questions')}>{t.questions}{view.questions.length > 0 && <b className="badge">{n(view.questions.length)}</b>}</button>
+        <button type="button" aria-pressed={tab === 'questions'} onClick={() => setTab('questions')}>{t.questions}{view.questions.length > 0 && <b className="badge" key={view.questions.length}>{n(view.questions.length)}</b>}</button>
       </nav>
     </div>
   );
@@ -158,11 +159,12 @@ function Write({ slide, mine, send, max }: { slide: Slide; mine: string[]; send:
 
 const Received = ({ when }: { when: boolean }) => {
   const { t: { attend: t } } = useLanguage();
-  return <p className="received" role="status">{when && t.sent}</p>;
+  return <p className="received" role="status">{when && <><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.5l3.5 3.5 7.5-8" pathLength={1} /></svg>{t.sent}</>}</p>;
 };
 
 function Ask({ view, send }: { view: AudienceView; send: Send }) {
   const { t: { attend: t, slide }, n } = useLanguage();
+  const list = useShuffle<HTMLUListElement>();
   const [text, setText] = useState('');
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -180,10 +182,10 @@ function Ask({ view, send }: { view: AudienceView; send: Send }) {
         </form>
       ) : <p className="notice calm">{t.closed}</p>}
       {!view.questions.length && <p className="faint">{t.noQuestions}</p>}
-      <ul className="asked">
+      <ul className="asked" ref={list}>
         {view.questions.map((q) => (
           <li key={q.id} className={q.answered ? 'done' : ''}>
-            <span className="count" aria-label={slide.votes(q.votes)}>{n(q.votes)}</span>
+            <span className="count" aria-label={slide.votes(q.votes)}><b key={q.votes}>{n(q.votes)}</b></span>
             <div>
               <p>{q.text}{q.mine && <span className="tag">{t.yours}</span>}{q.answered && <span className="tag">{t.done}</span>}</p>
               {!q.answered && <button type="button" className="btn" aria-pressed={q.voted} onClick={() => send({ t: 'vote', id: q.id, on: !q.voted })}>{q.voted ? t.supported : t.support}</button>}

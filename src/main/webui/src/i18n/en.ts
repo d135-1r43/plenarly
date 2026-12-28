@@ -27,7 +27,7 @@ export const en = {
     title: 'Ask the whole room.',
     lede: 'Plenarly puts live polls, word clouds and audience questions into your presentation. People answer on their phones, without an app or an account.',
     create: 'Create account', open: 'Open presentations',
-    demo: { question: 'When should the meeting start?', options: ['At 9:00', 'At 10:00', 'After lunch'], before: 'An example audience of 72. Take a seat and vote.', after: 'The white seat is yours. You can still change your mind.' },
+    demo: { question: 'When should the meeting start?', options: ['At 9:00', 'At 10:00', 'After lunch'], before: 'An example audience of 72. Cast your vote.', after: 'Your vote is in. You can still change your mind.' },
     kinds: 'What you can ask',
     kindsText: 'Every slide is one thought: something you say, or something you ask. Results build up on the big screen while answers come in.',
     samples: {

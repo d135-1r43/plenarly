@@ -1,50 +1,53 @@
 import type { ReactNode } from 'react';
 
-interface Seat { x: number; y: number }
+// In hundreds, because browsers measure the length of tiny arcs far too roughly
+const OUTER = 100;
+const INNER = 52;
+const MIDDLE = (OUTER + INNER) / 2;
+const ARC = `M${-MIDDLE} 0A${MIDDLE} ${MIDDLE} 0 0 1 ${MIDDLE} 0`;
+const GAP = 2.2;
 
-/** Seats in a semicircle, from the left side of the hall to the right, so that neighbours in the list sit together. */
-export function plan(total: number): { seats: Seat[]; radius: number } {
-  const rows = Math.max(3, Math.round(Math.sqrt(total / 2.7)));
-  const inner = 0.46;
-  const radii = Array.from({ length: rows }, (_, i) => inner + ((1 - inner) * i) / (rows - 1));
-  const sum = radii.reduce((a, b) => a + b, 0);
-  let left = total;
-  const seats = radii.flatMap((r, row) => {
-    const count = row === rows - 1 ? left : Math.round((total * r) / sum);
-    left -= count;
-    return Array.from({ length: count }, (_, i) => {
-      const angle = Math.PI * (1 - (count === 1 ? 0.5 : i / (count - 1)));
-      return { angle, r, x: r * Math.cos(angle), y: -r * Math.sin(angle) };
-    });
-  });
-  seats.sort((a, b) => b.angle - a.angle || a.r - b.r);
-  const widest = Math.max(1, Math.round((total * 1) / sum) - 1);
-  return { seats, radius: Math.min((1 - inner) / (rows - 1), Math.PI / widest) * 0.37 };
+interface Props {
+  /** How many people fit in. What the groups leave over stays pale. */
+  total: number;
+  /** From left to right. `name` is the class that brings the colour. */
+  groups: { name: string; count: number }[];
+  label: string;
+  children?: ReactNode;
 }
 
-/** An assembly seen from above. `seatClass` says who sits where. */
-export function Hall({ total, seatClass, label, children }: { total: number; seatClass: (index: number) => string; label: string; children?: ReactNode }) {
-  const { seats, radius } = plan(total);
+/** An assembly, reduced to a half circle in which every group takes its share. */
+export function Hall({ total, groups, label, children }: Props) {
+  let seated = 0;
+  const shares = groups.map(({ name, count }) => {
+    const from = seated / total;
+    seated += count;
+    return { name, from, to: seated / total };
+  });
   return (
     <div className="hall">
-      <svg viewBox="-1.06 -1.06 2.12 1.12" role="img" aria-label={label}>
-        {seats.map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={radius} className={`seat ${seatClass(i)}`} />)}
+      <svg viewBox="-109 -109 218 111" role="img" aria-label={label}>
+        <defs>
+          {/* The colours of the sunrise, for a hall in which nobody has voted yet */}
+          <linearGradient id="dawn" gradientUnits="userSpaceOnUse" x1={-OUTER} x2={OUTER}>
+            <stop stopColor="#4f6fc4" /><stop offset=".33" stopColor="#a24a93" /><stop offset=".67" stopColor="#c43d1c" /><stop offset="1" stopColor="#e88a4f" />
+          </linearGradient>
+          {/* The gaps are cut out as strips, so that they are equally wide from the inside to the outside */}
+          <mask id="gaps" maskUnits="userSpaceOnUse" x="-109" y="-109" width="218" height="111">
+            <rect x="-109" y="-109" width="218" height="111" fill="#fff" />
+            {shares.map(({ name, to }) => (
+              <rect key={name} className="gap-cut" x="-110" y={-GAP / 2} width={110 - INNER + 5} height={GAP} style={{ transform: `rotate(${to * 180}deg)`, opacity: to > 0 && to < 1 ? 1 : 0 }} />
+            ))}
+          </mask>
+        </defs>
+        <g mask="url(#gaps)" fill="none" strokeWidth={OUTER - INNER}>
+          <path className="empty" d={ARC} pathLength={1} style={{ strokeDasharray: '1 2', strokeDashoffset: -(seated / total) }} />
+          {shares.map(({ name, from, to }) => (
+            <path key={name} className={`share ${name}`} d={ARC} pathLength={1} style={{ strokeDasharray: `${to - from} 2`, strokeDashoffset: -from }} />
+          ))}
+        </g>
       </svg>
       <div className="well">{children}</div>
     </div>
   );
-}
-
-/** Spreads arriving people over the hall instead of filling it from one side. Always the same order. */
-export function arrivals(total: number) {
-  const order = Array.from({ length: total }, (_, i) => i);
-  let seed = 7;
-  for (let i = total - 1; i > 0; i--) {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
-    const j = seed % (i + 1);
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  const place = new Array<number>(total);
-  order.forEach((seat, n) => { place[seat] = n; });
-  return place;
 }
