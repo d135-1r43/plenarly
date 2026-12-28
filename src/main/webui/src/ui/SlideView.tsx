@@ -1,5 +1,8 @@
-import { imageUrl, STEPS, type Results, type Slide } from '../api';
+import { asFan, imageUrl, type Results, type Slide } from '../api';
 import { useLanguage } from '../i18n';
+import { Cloud } from './Cloud';
+import { Curves } from './Curves';
+import { Hall } from './Hall';
 import { useRolling } from './motion';
 
 interface Props {
@@ -24,7 +27,7 @@ export function SlideView({ slide, results, answered, onHide }: Props) {
         <h2 className={slide.title ? '' : 'faint'}>{slide.title || t.untitled}</h2>
         {slide.text && <p className="slide-body">{slide.text}</p>}
         {asks && (results ? <Chart slide={slide} results={results} onHide={onHide} /> : <p className="concealed">{t.hidden}</p>)}
-        {asks && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people) : t.answers(people)}</p>}
+        {asks && !(results && asFan(slide)) && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people) : t.answers(people)}</p>}
       </div>
       {slide.image && <img src={imageUrl(slide.image)} alt="" />}
     </article>
@@ -36,54 +39,44 @@ function Chart({ slide, results, onHide }: Required<Pick<Props, 'slide'>> & { re
   switch (slide.kind) {
     case 'CHOICE': {
       const counts = slide.options.map((_, i) => results.counts?.[i] ?? 0);
+      const most = Math.max(...counts);
+      const digits = n(most).length;
       const share = (count: number) => (results.people ? (count / results.people) * 100 : 0);
+      if (asFan(slide)) {
+        return (
+          <div className="fanned">
+            <Hall total={results.people} groups={counts.map((count, i) => ({ name: `vote${i}`, count }))} label={slide.options.map((o, i) => `${o || t.option(i + 1)}: ${t.votes(counts[i])}`).join(', ')}>
+              <strong><Rolling to={results.people} /></strong><span>{t.votes(results.people).replace(/^\S+ /, '')}</span>
+            </Hall>
+            <ul className="legend">
+              {slide.options.map((option, i) => (
+                <li key={i} className={most > 0 && counts[i] === most ? 'leading' : ''}>
+                  <i className={`key vote${i}`} aria-hidden="true" />
+                  <span className={option ? '' : 'faint'}>{option || t.option(i + 1)}</span>
+                  <span className="value"><span><Rolling to={share(counts[i])} />&#8239;%</span><small style={{ minWidth: `${digits}ch` }} title={t.votes(counts[i])}>{n(counts[i])}</small></span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      }
       return (
         <ul className="bars">
           {slide.options.map((option, i) => (
-            <li key={i}>
-              <span className={option ? '' : 'faint'}>{option || t.option(i + 1)}</span>
-              <span className="value"><Percent of={share(counts[i])} />&#8239;% <small>({n(counts[i])})</small></span>
+            <li key={i} className={most > 0 && counts[i] === most ? 'leading' : ''}>
+              <span className={`option ${option ? '' : 'faint'}`}>{option || t.option(i + 1)}</span>
+              <span className="value"><span><Rolling to={share(counts[i])} />&#8239;%</span><small style={{ minWidth: `${digits}ch` }} title={t.votes(counts[i])}>{n(counts[i])}</small></span>
               <span className="track"><i style={{ width: `${share(counts[i])}%` }} /></span>
             </li>
           ))}
         </ul>
       );
     }
-    case 'SCALE': {
-      return (
-        <div className="ratings">
-          <ul>
-            {slide.options.map((statement, i) => {
-              const r = results.ratings?.[i] ?? { average: 0, count: 0, spread: Array<number>(STEPS).fill(0) };
-              const most = Math.max(1, ...r.spread);
-              return (
-                <li key={i}>
-                  <span className={statement ? '' : 'faint'}>{statement || t.option(i + 1)}</span>
-                  <span className="spread" role="img" aria-label={r.spread.map((count, s) => t.step(s + 1, t.votes(count))).join(', ')}>
-                    {r.spread.map((count, s) => <span key={s} title={t.step(s + 1, t.votes(count))}><i style={{ height: `${(count / most) * 100}%` }} /></span>)}
-                  </span>
-                  <span className="value" title={t.average(n(r.average))}>{r.count ? r.average.toLocaleString(document.documentElement.lang, { minimumFractionDigits: 1 }) : '–'}</span>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="ends"><span>1{slide.low && ` ${slide.low}`}</span><span>{slide.high && `${slide.high} `}{STEPS}</span></p>
-        </div>
-      );
-    }
+    case 'SCALE': return <Curves slide={slide} results={results} />;
     case 'WORDS': {
       const words = (results.words ?? []).slice(0, 40);
-      const most = Math.max(1, ...words.map((w) => w.count));
       if (!words.length) return <p className="faint">{t.noWords}</p>;
-      return (
-        <ul className="cloud">
-          {middle(words).map((w) => (
-            <li key={w.text.toLowerCase()} style={{ fontSize: `${1 + 1.9 * Math.sqrt((w.count - 1) / Math.max(1, most - 1))}em` }} title={t.answers(w.count)}>
-              {w.text}{onHide && <Hide label={t.remove(w.text)} onClick={() => onHide({ word: w.text })} />}
-            </li>
-          ))}
-        </ul>
-      );
+      return <Cloud words={words} title={(w) => t.answers(w.count)}>{onHide && ((w) => <Hide label={t.remove(w.text)} onClick={() => onHide({ word: w.text })} />)}</Cloud>;
     }
     case 'OPEN': {
       const entries = results.entries ?? [];
@@ -98,19 +91,16 @@ function Chart({ slide, results, onHide }: Required<Pick<Props, 'slide'>> & { re
   }
 }
 
-const Percent = ({ of }: { of: number }) => <>{Math.round(useRolling(of))}</>;
+/** Counts up to a whole number. */
+function Rolling({ to }: { to: number }) {
+  const { n } = useLanguage();
+  return <>{n(Math.round(useRolling(to)))}</>;
+}
 
 const Hide = ({ label, onClick }: { label: string; onClick: () => void }) => (
   <button type="button" className="hide" aria-label={label} title={label} onClick={onClick}>
     <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" /></svg>
   </button>
 );
-
-/** The most frequent words in the middle, the rest around them. */
-function middle<T>(sorted: T[]) {
-  const out: T[] = [];
-  sorted.forEach((w, i) => (i % 2 ? out.unshift(w) : out.push(w)));
-  return out;
-}
 
 export { EMPTY };

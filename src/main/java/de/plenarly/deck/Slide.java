@@ -21,10 +21,21 @@ public record Slide(
         boolean multiple,
         boolean hideResults,
         @Size(max = 40) String low,
-        @Size(max = 40) String high) {
+        @Size(max = 40) String high,
+        Chart chart) {
 
     public enum Kind {
         CONTENT, CHOICE, WORDS, OPEN, SCALE
+    }
+
+    /** How the result of a poll is drawn. */
+    public enum Chart {
+        BARS, FAN
+    }
+
+    /** Slides written before there was a choice show bars. */
+    public Slide {
+        chart = chart == null ? Chart.BARS : chart;
     }
 
     /** Ratings go from 1 to this. */
@@ -43,7 +54,7 @@ public record Slide(
     /** What gets presented: without empty options and stray spaces. */
     public Slide tidy() {
         return new Slide(id, kind, title.strip(), strip(text), image,
-                options.stream().map(String::strip).filter(o -> !o.isEmpty()).toList(), multiple, hideResults, strip(low), strip(high));
+                options.stream().map(String::strip).filter(o -> !o.isEmpty()).toList(), multiple, hideResults, strip(low), strip(high), chart);
     }
 
     private static String strip(String s) {

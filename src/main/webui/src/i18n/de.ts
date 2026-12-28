@@ -20,7 +20,7 @@ export const de: Texts = {
   slide: {
     untitled: 'Folie ohne Titel', option: (n) => `Option ${n}`, votes: (n) => (n === 1 ? '1 Stimme' : `${n} Stimmen`),
     answers: (n) => (n === 1 ? '1 Antwort' : `${n} Antworten`), hidden: 'Die Ergebnisse sind noch verdeckt', noWords: 'Hier erscheinen die Wörter, sobald sie eintreffen',
-    noTexts: 'Hier erscheinen die Antworten, sobald sie eintreffen', average: (x) => `${x} im Durchschnitt`, step: (step, n) => `${step}: ${n}`,
+    noTexts: 'Hier erscheinen die Antworten, sobald sie eintreffen', deviation: (x) => `Standardabweichung ± ${x}`, average: (x) => `${x} im Durchschnitt`, step: (step, n) => `${step}: ${n}`,
     remove: (text) => `„${text}“ ausblenden`,
   },
   home: {
@@ -66,6 +66,7 @@ export const de: Texts = {
     image: 'Bild', addImage: 'Bild auswählen', removeImage: 'Bild entfernen', uploading: 'Wird hochgeladen…', tooBig: 'Das Bild ist größer als 5 MB. Wählen Sie ein kleineres.',
     wrongType: 'Diese Datei lässt sich nicht verwenden. Wählen Sie PNG, JPEG, WebP oder GIF.', uploadFailed: 'Das Bild konnte nicht hochgeladen werden.',
     options: 'Optionen', statements: 'Aussagen', addOption: 'Option hinzufügen', addStatement: 'Aussage hinzufügen', removeOption: (n) => `${n} entfernen`,
+    chart: 'Ergebnis zeigen als', bars: 'Balken', fan: 'Fächer', fanNeedsOne: 'Der Fächer zeigt Teile eines Ganzen. Er ist verfügbar, wenn jede Person nur eine Option wählt.',
     multiple: 'Mehrere Optionen dürfen gewählt werden', hideResults: 'Ergebnisse verdecken, bis ich sie zeige', low: 'Beschriftung für 1', high: 'Beschriftung für 5',
     up: 'Nach oben', down: 'Nach unten', duplicate: 'Duplizieren', remove: 'Löschen', removed: 'Folie gelöscht.', undo: 'Rückgängig',
     empty: 'Diese Präsentation hat noch keine Folien.', saved: 'Gespeichert', saving: 'Wird gespeichert…', unsaved: 'Nicht gespeichert.',

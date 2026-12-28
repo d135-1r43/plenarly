@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { resume } from './api';
 import Attend from './pages/Attend';
+import Demo from './pages/Demo';
 import Decks from './pages/Decks';
 import Editor from './pages/Editor';
 import Home from './pages/Home';
@@ -27,6 +28,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/present/:id" element={<Present />} />
         <Route path="/sessions" element={<Sessions />} />
         <Route path="/sessions/:id" element={<Report />} />
+        {import.meta.env.DEV && <Route path="/demo/:kind" element={<Demo />} />}
         <Route path="*" element={<Home />} />
       </Routes>
     </BrowserRouter>

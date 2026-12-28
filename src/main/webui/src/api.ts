@@ -6,7 +6,7 @@ export const STEPS = 5;
 
 export interface Slide {
   id: string; kind: Kind; title: string; text: string | null; image: string | null; options: string[];
-  multiple: boolean; hideResults: boolean; low: string | null; high: string | null;
+  multiple: boolean; hideResults: boolean; low: string | null; high: string | null; chart: 'BARS' | 'FAN';
 }
 export interface Results {
   people: number; counts: number[] | null; ratings: { average: number; count: number; spread: number[] }[] | null;
@@ -101,8 +101,11 @@ export function randomId() {
 
 export const blankSlide = (kind: Kind): Slide => ({
   id: randomId(), kind, title: '', text: null, image: null, options: kind === 'CHOICE' ? ['', ''] : kind === 'SCALE' ? [''] : [],
-  multiple: false, hideResults: false, low: null, high: null,
+  multiple: false, hideResults: false, low: null, high: null, chart: 'BARS',
 });
+
+/** The fan shows parts of a whole, so everyone has to have exactly one answer in it. */
+export const asFan = (s: Slide) => s.kind === 'CHOICE' && s.chart === 'FAN' && !s.multiple;
 
 /** Mirrors Slide.complete() on the server. */
 export function complete(s: Slide) {

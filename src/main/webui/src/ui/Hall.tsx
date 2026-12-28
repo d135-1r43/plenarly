@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 // In hundreds, because browsers measure the length of tiny arcs far too roughly
 const OUTER = 100;
@@ -18,32 +18,34 @@ interface Props {
 
 /** An assembly, reduced to a half circle in which every group takes its share. */
 export function Hall({ total, groups, label, children }: Props) {
+  // Several halls can be on one page
+  const id = useId().replace(/\W/g, '');
   let seated = 0;
   const shares = groups.map(({ name, count }) => {
-    const from = seated / total;
+    const from = seated / (total || 1);
     seated += count;
-    return { name, from, to: seated / total };
+    return { name, from, to: seated / (total || 1) };
   });
   return (
     <div className="hall">
       <svg viewBox="-109 -109 218 111" role="img" aria-label={label}>
         <defs>
           {/* The colours of the sunrise, for a hall in which nobody has voted yet */}
-          <linearGradient id="dawn" gradientUnits="userSpaceOnUse" x1={-OUTER} x2={OUTER}>
+          <linearGradient id={`dawn${id}`} gradientUnits="userSpaceOnUse" x1={-OUTER} x2={OUTER}>
             <stop stopColor="#4f6fc4" /><stop offset=".33" stopColor="#a24a93" /><stop offset=".67" stopColor="#c43d1c" /><stop offset="1" stopColor="#e88a4f" />
           </linearGradient>
           {/* The gaps are cut out as strips, so that they are equally wide from the inside to the outside */}
-          <mask id="gaps" maskUnits="userSpaceOnUse" x="-109" y="-109" width="218" height="111">
+          <mask id={`gaps${id}`} maskUnits="userSpaceOnUse" x="-109" y="-109" width="218" height="111">
             <rect x="-109" y="-109" width="218" height="111" fill="#fff" />
             {shares.map(({ name, to }) => (
               <rect key={name} className="gap-cut" x="-110" y={-GAP / 2} width={110 - INNER + 5} height={GAP} style={{ transform: `rotate(${to * 180}deg)`, opacity: to > 0 && to < 1 ? 1 : 0 }} />
             ))}
           </mask>
         </defs>
-        <g mask="url(#gaps)" fill="none" strokeWidth={OUTER - INNER}>
-          <path className="empty" d={ARC} pathLength={1} style={{ strokeDasharray: '1 2', strokeDashoffset: -(seated / total) }} />
+        <g mask={`url(#gaps${id})`} fill="none" strokeWidth={OUTER - INNER}>
+          <path className="empty" d={ARC} pathLength={1} style={{ strokeDasharray: '1 2', strokeDashoffset: -(seated / (total || 1)) }} />
           {shares.map(({ name, from, to }) => (
-            <path key={name} className={`share ${name}`} d={ARC} pathLength={1} style={{ strokeDasharray: `${to - from} 2`, strokeDashoffset: -from }} />
+            <path key={name} className={`share ${name}`} d={ARC} pathLength={1} style={{ strokeDasharray: `${to - from} 2`, strokeDashoffset: -from, stroke: name === 'taken' ? `url(#dawn${id})` : undefined }} />
           ))}
         </g>
       </svg>

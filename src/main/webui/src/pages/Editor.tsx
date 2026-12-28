@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError, blankSlide, complete, KINDS, signInAgain, randomId, type Kind, type Slide } from '../api';
+import { api, ApiError, asFan, blankSlide, complete, KINDS, signInAgain, randomId, type Kind, type Slide } from '../api';
 import { useLanguage } from '../i18n';
 import { Desk, Problem, useAttempt } from '../ui/Desk';
 import { EMPTY, SlideView } from '../ui/SlideView';
@@ -225,6 +225,18 @@ function Form({ slide, update }: { slide: Slide; update: (patch: Partial<Slide>)
         </div>
       )}
       {slide.kind === 'CHOICE' && <label className="check"><input type="checkbox" checked={slide.multiple} onChange={(e) => update({ multiple: e.target.checked })} />{t.multiple}</label>}
+      {slide.kind === 'CHOICE' && (
+        <fieldset className="field">
+          <legend>{t.chart}</legend>
+          <div className="charts">
+            <label><input type="radio" name="chart" checked={!asFan(slide)} onChange={() => update({ chart: 'BARS' })} />
+              <svg viewBox="0 0 32 18" aria-hidden="true"><path d="M1 3h26M1 9h13M1 15h19" strokeWidth="4" /></svg>{t.bars}</label>
+            <label><input type="radio" name="chart" checked={asFan(slide)} disabled={slide.multiple} onChange={() => update({ chart: 'FAN' })} />
+              <svg viewBox="0 0 32 18" aria-hidden="true"><path d="M4.5 17A11.500 11.500 0 0 1 11.200 6.500M13.200 5.800A11.500 11.500 0 0 1 24.800 9.600M26 11.300A11.500 11.500 0 0 1 27.500 17" strokeWidth="6" /></svg>{t.fan}</label>
+          </div>
+          {slide.multiple && <p className="hint">{t.fanNeedsOne}</p>}
+        </fieldset>
+      )}
       {asks && <label className="check"><input type="checkbox" checked={slide.hideResults} onChange={(e) => update({ hideResults: e.target.checked })} />{t.hideResults}</label>}
       <Picture slide={slide} update={update} />
     </>

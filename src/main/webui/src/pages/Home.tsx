@@ -115,7 +115,7 @@ function specimen(kind: Kind, { home: { samples: s } }: Texts): { slide: Slide; 
   const [title, ...rest] = { CONTENT: s.welcome, CHOICE: s.poll, WORDS: s.words, SCALE: s.rating, OPEN: s.open }[kind];
   const slide: Slide = {
     id: kind, kind, title, text: kind === 'CONTENT' ? rest[0] : null, image: null, options: kind === 'CHOICE' || kind === 'SCALE' ? rest : [],
-    multiple: false, hideResults: false, low: s.low, high: s.high,
+    multiple: false, hideResults: false, low: s.low, high: s.high, chart: 'BARS',
   };
   const results: Record<Kind, Results> = {
     CONTENT: EMPTY,

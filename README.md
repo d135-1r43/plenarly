@@ -22,6 +22,9 @@ This also starts Postgres and Keycloak from `compose-devservices.yml`. Open <htt
 the password `plenarly-dev`, or register (any address works, no mail is sent). Phones must be on the same network; the join
 page shows this computer's LAN address. Present from `localhost`: the login only accepts that address in development.
 
+Every result slide with sample answers, for design work: `/demo/poll`, `/demo/fan`, `/demo/words`, `/demo/rating` and
+`/demo/open`. They exist in development only.
+
 The `dev` account always has a sample presentation, from `src/main/resources/db/dev/`. Development data lives in `.dev-db/`;
 delete that folder to start over. Keycloak's admin console is at <http://localhost:8190/auth/admin> (admin / admin).
 
