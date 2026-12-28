@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Plenarly: Fragen Sie den ganzen Saal</title>
+<style>
+@font-face { font-family: Archivo; src: url(assets/archivo.woff2); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: 'Source Sans 3'; src: url(assets/source-sans-3.woff2); font-weight: 200 900; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 1920px; height: 1080px; overflow: hidden; position: relative; background: #1d1833; color: #fff; font-family: 'Source Sans 3', sans-serif; }
+.full { position: absolute; inset: 0; }
+#dark { background: radial-gradient(75% 80% at 50% 30%, #3b3361 0%, #2c2647 42%, #1d1833 100%); }
+#sun { background: url(assets/sunrise.jpg) 0 0 / 100% 100%; }
+canvas { position: absolute; left: 0; top: 0; }
+.text { position: absolute; opacity: 0; }
+.text span { display: block; overflow: hidden; padding: .06em .08em .16em; margin: -.06em -.08em -.16em; white-space: nowrap; }
+.text i { display: block; font-style: normal; }
+.big { font: 640 84px/1.1 Archivo; font-variation-settings: 'wdth' 112; letter-spacing: -.02em; }
+.well { left: 0; width: 1920px; text-align: center; }
+.ink { color: #1f1a33; }
+.kicker { font-size: 38px; font-weight: 560; line-height: 1.2; color: #ffb08c; margin-bottom: 20px; }
+.screen { position: absolute; opacity: 0; border-radius: 14px; overflow: hidden; background: #e3e9f8; box-shadow: 0 50px 130px rgb(10 6 28 / .6), 0 0 0 1px rgb(255 255 255 / .25); }
+.screen > img { display: block; width: 100%; height: 100%; }
+#phone { position: absolute; opacity: 0; left: 1400px; top: 208px; width: 324px; height: 664px; padding: 9px; border-radius: 48px; background: #0f0b1d; box-shadow: 0 40px 90px rgb(10 6 28 / .65), 0 0 0 2px rgb(255 255 255 / .28); }
+#phone div { width: 306px; height: 646px; border-radius: 39px; overflow: hidden; }
+#phone img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#name { font-size: 176px; }
+.sub { font-size: 50px; font-weight: 480; }
+#end { position: absolute; left: 0; width: 1920px; top: 770px; display: flex; justify-content: center; align-items: center; gap: 44px; opacity: 0; }
+#end img { width: 196px; height: 196px; border-radius: 10px; }
+#end b { font: 640 92px/1 Archivo; font-variation-settings: 'wdth' 112; letter-spacing: -.02em; color: #c43d1c; }
+</style></head><body>
+<div class="full" id="dark"></div><div class="full" id="sun"></div>
+
+<div class="screen" id="s-lobby"><img data-clip="clips/lobby/%04d.jpg" data-frames="147" data-at="21.296"></div>
+<div class="screen" id="s-poll"><img data-clip="clips/poll/%04d.jpg" data-frames="147" data-at="25.554"></div>
+<div id="phone"><div><img data-clip="clips/phone/%04d.jpg" data-frames="147" data-at="25.554"></div></div>
+<div class="screen" id="s-retro"><img data-clip="clips/retro/%04d.jpg" data-frames="147" data-at="29.812"></div>
+<div class="screen" id="s-lecture"><img data-clip="clips/lecture/%04d.jpg" data-frames="147" data-at="34.065"></div>
+<div class="screen" id="s-club"><img data-clip="clips/club/%04d.jpg" data-frames="147" data-at="38.32"></div>
+<div class="screen" id="s-questions"><img data-clip="clips/questions/%04d.jpg" data-frames="147" data-at="42.573"></div>
+<canvas id="c" width="1920" height="1080"></canvas>
+<div id="texts"></div>
+<div id="end" class="ink"><img src="assets/qr.svg" alt=""><b>plenarly.de</b></div>
+
+<script src="film.js"></script>
+<script>
+// The film is one hall: every dot is a person. Cuts are on the downbeats of source/der-ganze-saal.wav (112.5 BPM).
+const D = [.122, 2.269, 4.411, 6.551, 8.69, 10.831, 12.972, 15.107, 17.238, 19.368, 21.496, 23.625, 25.754, 27.883, 30.012, 32.138, 34.265, 36.392, 38.52, 40.647, 42.773, 44.9, 47.03, 49.167, 51.305];
+const F = FILM, $ = (id) => document.getElementById(id);
+const clamp = (x) => Math.max(0, Math.min(1, x)), mix = (a, b, p) => a + (b - a) * p;
+const out = (p) => 1 - (1 - clamp(p)) ** 4, inout = (p) => (p = clamp(p), p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2);
+const back = (p) => { p = clamp(p) - 1; return 1 + 2.4 * p ** 3 + 1.4 * p * p; };
+
+// --- Words ---
+const LEFT = { x: 110, y: 330 }, RIGHT = { x: 1296, y: 330 };
+const TEXTS = [ // from, to, place, lines, more
+  [D[0], D[2], 'well', ['Eine Person', 'spricht.']],
+  [D[2], D[4], 'well', ['Alle anderen', 'hören zu.']],
+  [D[4], D[6], 'well', ['Und was', 'denken sie?']],
+  [D[6], D[8], 'well3', ['Fragen Sie', 'den ganzen', 'Saal.'], { ink: 1, size: 72 }],
+  [D[8] + .5, D[10], 'name', ['Plenarly'], { ink: 1 }],
+  [D[9], D[10], 'sub', ['Live-Umfragen für Ihre Präsentation'], { ink: 1 }],
+  [D[10], D[12], LEFT, ['Code', 'scannen.', 'Dabei sein.'], { kicker: 'Ohne App, ohne Konto' }],
+  [D[12], D[14], { x: 150, y: 42 }, ['Jeder Punkt ist eine Stimme.'], { kicker: 'Für Unternehmen', size: 76 }],
+  [D[14], D[16], LEFT, ['Erst', 'sammeln.', 'Dann', 'entscheiden.'], { kicker: 'Für Scrum Master', y: 300, size: 74 }],
+  [D[16], D[18], LEFT, ['Sehen,', 'was noch', 'unklar ist.'], { kicker: 'Für Dozierende' }],
+  [D[18], D[20], RIGHT, ['Wählen', 'ohne', 'Auszählen.'], { kicker: 'Für Vereine' }],
+  [D[20], D[22], LEFT, ['Und der', 'Saal fragt', 'zurück.'], { kicker: 'Offen für alle, ohne Namen' }],
+  [D[22] + .5, D[23], 'well4', ['Ihre nächste', 'Sitzung hat', 'etwas zu sagen.'], { ink: 1, size: 66 }],
+  [D[23] + .55, 99, 'endname', ['Plenarly'], { ink: 1, size: 132 }],
+  [D[23] + .8, 99, 'endsub', ['Fragen Sie den ganzen Saal.'], { ink: 1 }],
+];
+const WELL = { well: 630, well3: 618, well4: 690, name: 640, sub: 862, endname: 455, endsub: 634 };
+for (const x of TEXTS) {
+  const [, , place, lines, o = {}] = x, el = document.createElement('div');
+  const named = typeof place === 'string';
+  el.className = `text ${named ? 'well' : ''} ${place.endsWith?.('sub') ? 'sub' : 'big'} ${o.ink ? 'ink' : ''}`;
+  el.innerHTML = (o.kicker ? `<span class="kicker" style="font-family:'Source Sans 3';letter-spacing:0"><i>${o.kicker}</i></span>` : '') + lines.map((l) => `<span><i>${l}</i></span>`).join('');
+  if (named) el.style.top = WELL[place] + 'px'; else { el.style.left = place.x + 'px'; el.style.top = (o.y ?? place.y) + 'px'; }
+  if (place === 'name') el.style.fontSize = '168px'; else if (o.size) el.style.fontSize = o.size + 'px';
+  $('texts').append(el);
+  x.el = el; x.lines = [...el.querySelectorAll('i')];
+}
+function words(t) {
+  for (const x of TEXTS) {
+    const [from, to] = x, on = t > from - .14 && t < to;
+    x.el.style.opacity = on ? 1 - clamp((t - to + .16) / .14) : 0;
+    if (on) x.lines.forEach((l, i) => { l.style.transform = `translateY(${(1 - out((t - from + .14 - i * .07) / .6)) * 118}%)`; });
+  }
+}
+
+// --- Screens in the hall ---
+const SCREENS = { // from, to, x, y, width, how it comes in
+  lobby: [D[10], D[12], 700, 140, 1140, 1], poll: [D[12], D[14], 150, 214, 1170, 0], retro: [D[14], D[16], 700, 140, 1140, 1],
+  lecture: [D[16], D[18], 700, 140, 1140, 1], club: [D[18], D[20], 80, 140, 1140, -1], questions: [D[20], D[22], 940, 100, 660, 1],
+};
+for (const [n, [, , x, y, w]] of Object.entries(SCREENS)) Object.assign($('s-' + n).style, { left: x + 'px', top: y + 'px', width: w + 'px', height: w * 9 / 16 + 'px' });
+// Of the questions only the panel at the right edge: 544 x 602 of the 1600 x 900 screen
+const Q = 660 / 544;
+$('s-questions').style.height = 602 * Q + 'px';
+Object.assign($('s-questions').firstElementChild.style, { position: 'absolute', width: 1600 * Q + 'px', height: 900 * Q + 'px', right: 0, top: -72 * Q + 'px' });
+function screens(t) {
+  for (const [n, [from, to, , , , side]] of Object.entries(SCREENS)) {
+    const el = $('s-' + n), p = out((t - from + .14) / 1), on = t > from - .14 && t < to;
+    el.style.opacity = on ? clamp((t - from + .14) / .14) * (1 - clamp((t - to + .14) / .14)) : 0;
+    if (!on) continue;
+    const drift = (t - from) / (to - from);
+    el.style.transform = `perspective(2400px) translate3d(${(1 - p) * 160 * side}px, ${(1 - p) * (side ? 20 : 90)}px, 0) rotateY(${side * -(mix(26, 7, p) - drift * 4)}deg) rotateX(${(1 - p) * 8 + (side ? 1.5 : 0)}deg) scale(${mix(.9, 1, p) + drift * .02})`;
+    const img = el.firstElementChild;
+    if (n === 'lobby') { img.style.transformOrigin = '30% 50%'; img.style.transform = `scale(${1 + .06 * drift})`; }
+  }
+  const p = out((t - D[12] - .05) / .9), ph = $('phone');
+  ph.style.opacity = t > D[12] && t < D[14] ? clamp((t - D[12] - .05) / .14) * (1 - clamp((t - D[14] + .14) / .14)) : 0;
+  ph.style.transform = `perspective(1800px) translateY(${(1 - p) * 220}px) rotateY(${mix(-30, -9, p)}deg) rotateZ(${mix(5, 0, p)}deg)`;
+}
+
+// --- People ---
+const N = 150;
+const VOTE = ['#c43d1c', '#2b62c4', '#8a2f7d', '#0a7d5c', '#a85118', '#5546b8', '#7d6a00', '#b52a5e'];       // on the sunrise, as in the app
+const LIT = ['#ff7d50', '#6fa3ff', '#dd78cd', '#3fd3a2', '#ffa95e', '#a294ff', '#dcc53a', '#ff7fae'];        // the same hues in the dark
+const DAWN = [[111, 163, 255], [221, 120, 205], [255, 125, 80], [255, 190, 140]];
+const dawn = (u) => { const k = clamp(u) * 2.999, i = Math.floor(k); return `rgb(${DAWN[i].map((c, j) => Math.round(mix(c, DAWN[i + 1][j], k - i)))})`; };
+const PALE = 'rgba(255,255,255,.2)';
+// The seats of the hall, the way the product arranges them (Seats.tsx)
+const HALL = (() => {
+  const outer = 98, inner = 54; let rows = 2, pitch, radii;
+  for (; ; rows++) { pitch = (outer - inner) / (rows - 1); radii = Array.from({ length: rows }, (_, i) => inner + i * pitch); if (radii.reduce((s, r) => s + Math.floor(Math.PI * r / pitch) + 1, 0) >= N) break; }
+  const length = radii.reduce((a, b) => a + b); let before = 0, along = 0; const S = 8.15;
+  return radii.flatMap((r, row) => { along += r; const until = Math.round(N * along / length), count = until - before; before = until;
+    return Array.from({ length: count }, (_, i) => { const a = Math.PI * i / (count - 1); return { x: 960 - r * S * Math.cos(a), y: 950 - r * S * Math.sin(a), r: pitch * .4 * S, a: a / Math.PI, row: row / (rows - 1) }; }); });
+})();
+const byAngle = HALL.map((h, i) => [h.a, i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+const side = []; byAngle.forEach((i, n) => { side[i] = [58, 79, 120, 150].findIndex((e) => n < e); });
+const LOGO = [[5, 22], [8.2, 14.2], [16, 11], [23.8, 14.2], [27, 22], [11, 22], [16, 17.4], [21, 22]];
+const mark = HALL.map((h) => (h.row > .45 ? Math.min(4, Math.floor(h.a * 5)) : 5 + Math.min(2, Math.floor(h.a * 3))));
+const logo = (cy, s) => HALL.map((_, i) => { const [x, y] = LOGO[mark[i]]; return { x: 960 + (x - 16) * s, y: cy + (y - 16.5) * s, r: 2.4 * s }; });
+// Rows of heads in front of the screen; whoever isn't there leaves
+const order = HALL.map((h, i) => [h.x, i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+const rows = (n, per, gap, r, y, dy) => { const at = []; order.forEach((i, k) => {
+  // k runs from left to right; take every person who stays from all over the hall
+  const m = Math.floor(k * n / N), stays = k === 0 || Math.floor((k - 1) * n / N) !== m, lines = Math.ceil(n / per), line = m % lines, col = Math.floor(m / lines);
+  const x = 960 + (col - (Math.ceil(n / lines) - 1) / 2) * gap + (line % 2 ? gap / 2 : 0) - (lines > 1 ? gap / 4 : 0), u = (x - 960) / 960;
+  at[i] = { x, y: y + line * dy + 26 * u * u, r: stays ? r : 0, seat: stays ? m : -1 }; }); return at; };
+const R150 = rows(150, 50, 36, 12.5, 926, 44), R64 = rows(64, 32, 56, 18, 940, 56), R9 = rows(9, 9, 132, 32, 965, 0);
+const STAGES = [ // from when, places, seconds to get there
+  [-9, HALL, 0], [D[8], logo(400, 20), .75], [D[10] - .1, R150, .8], [D[14] - .1, R9, .6], [D[16] - .1, R150, .6], [D[18] - .1, R64, .6], [D[20] - .1, R150, .6], [D[22] - .1, HALL, .8], [D[23], logo(270, 14), .7],
+];
+const wanting = F.crowd(23, [38], .6, 2.9).map((p, i) => ({ ...p, seat: (i * 47 + 9) % 150 }));
+const BEATS = [ // from, to, crowd, colour, where the answers fly
+  [D[10], D[12], F.lobby, (p, x) => dawn(x / 1920), [1430, 500]], [D[12], D[14], F.poll, (p) => LIT[p.o], [430, 620]],
+  [D[14], D[16], F.retro, (p) => LIT[p.seat % 8], [1200, 480]], [D[16], D[18], F.lecture, (p) => LIT[(p.seat * 5) % 8], [1240, 480]],
+  [D[18], D[20], F.club, () => '#fff', [620, 480]], [D[20], D[22], wanting, () => '#ffb08c', null],
+].map((b) => [...b, new Map(b[2].map((p) => [p.seat, p]))]);
+const g = $('c').getContext('2d');
+const dot = (x, y, r, c, a = 1) => { if (r <= .1 || a <= 0) return; g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = 1; };
+
+function people(t) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1920, 1080);
+  const zoom = t < D[6] ? 1 + .05 * inout(t / D[6]) : 1 + .05 * (1 - out((t - D[6]) / .5));
+  g.setTransform(zoom, 0, 0, zoom, 960 * (1 - zoom), 700 * (1 - zoom));
+  let s = STAGES.length - 1; while (STAGES[s][0] > t) s--;
+  const [t0, to, dur] = STAGES[s], from = STAGES[Math.max(0, s - 1)][1];
+  const beat = BEATS.find(([a, b]) => t >= a - .1 && t < b - .1);
+  const ghosts = [];
+  for (let i = 0; i < N; i++) {
+    const h = HALL[i], p = dur ? inout((t - t0 - (i * 37 % 150) / 150 * .2) / (dur - .2)) : 1;
+    let x = mix(from[i].x, to[i].x, p), y = mix(from[i].y, to[i].y, p), r = mix(from[i].r, to[i].r, p), c = PALE, a = 1;
+    if (t < D[8]) { // the hall fills with silence, then everybody answers at once, spreading from the speaker
+      const come = back((t - D[2] - h.row * 1.5 - (i * 53 % 150) / 150 * .4) / .5);
+      const at = D[6] - .06 + h.row * .32 + Math.abs(h.a - .5) * .16, up = clamp((t - at) / .4);
+      // While the question hangs in the air, a few stir
+      const stir = t > D[4] && t < D[6] ? Math.max(0, Math.sin((t - D[4]) * 2.4 + i * 2.1)) ** 6 * .28 : 0;
+      r *= Math.max(0, come) * (1 + .7 * Math.sin(Math.PI * up)); c = t >= at ? VOTE[side[i]] : `rgba(255,255,255,${.2 + stir})`;
+    } else if (s === 1) c = p < .5 ? VOTE[side[i]] : mark[i] < 5 ? '#c43d1c' : '#1f1a33';
+    else if (t >= STAGES[7][0]) c = s === 8 && p >= .5 ? (mark[i] < 5 ? '#c43d1c' : '#1f1a33') : t < D[22] - .02 ? PALE : VOTE[side[i]];
+    else if (beat) {
+      const [b0, , , colour, target, seats] = beat, one = seats.get(to[i].seat), since = one ? t - (b0 - F.LEAD + one.at) + .3 : -1; // they answer a moment before it shows
+      if (since > 0) {
+        c = colour(one, to[i].x); r *= 1 + .55 * Math.sin(Math.PI * clamp(since / .35));
+        const f = since / .5; if (target && f < 1) ghosts.push([x, y, r, c, inout(f), target]);
+      } else if (p < .5 && s === 2) c = mark[i] < 5 ? '#c43d1c' : 'rgba(255,255,255,.5)';
+    }
+    dot(x, y, r, c, a);
+  }
+  for (const [x, y, r, c, f, [tx, ty]] of ghosts) dot(mix(x, tx + (x - tx) * .12, f), mix(y, ty, f) - Math.sin(Math.PI * f) * 40, r * mix(.9, .35, f), c, 1 - f ** 3);
+  // The one who speaks
+  if (t < D[8] + .3) {
+    const k = back((t - .1) / .6) * (1 - inout((t - D[8]) / .3)), ink = t > D[6];
+    if (t < D[6]) for (let n = 0; n < 7; n++) { const q = (t - D[0] - n * 1.0705 * (n < 4 ? 1 : 2)) / 1.9; if (q > 0 && q < 1) { g.globalAlpha = (1 - q) * .5; g.strokeStyle = '#ffb08c'; g.lineWidth = 3; g.beginPath(); g.arc(960, 905, 30 + q * 190, Math.PI, 2 * Math.PI); g.stroke(); g.globalAlpha = 1; } }
+    dot(960, 905, 27 * Math.max(0, k), ink ? '#1f1a33' : '#ffb08c');
+  }
+  // One tap on the phone, one dot in the hall
+  const tap = t - (D[12] - F.LEAD + 1);
+  if (tap > -.25 && tap < .5) { const q = (tap + .25) / .75; dot(1530, 420, 34 * Math.sin(Math.PI * Math.min(1, q * 1.4)), '#c43d1c', .45); }
+  if (tap > 0 && tap < .6) { const f = inout(tap / .6); dot(mix(1530, 268, f), mix(420, 742, f) - Math.sin(Math.PI * f) * 120, mix(20, 8, f), '#c43d1c'); }
+}
+
+function light(t) { // morning spreads from the speaker, and once more at the end
+  const p = t < D[10] ? inout((t - D[6] + .16) / .62) : inout((t - D[22] + .2) / .62), gone = t >= D[10] - .1 && t < D[22] - .2;
+  $('sun').style.opacity = gone ? 1 - clamp((t - D[10] + .1) / .2) : 1;
+  $('sun').style.clipPath = gone ? 'none' : `circle(${p * 1500}px at 960px 905px)`;
+}
+function frame(ms) {
+  const t = ms / 1000;
+  light(t); screens(t); people(t); words(t);
+  const e = $('end'), q = (t - D[23] - 1.1) / .6; e.style.opacity = clamp(q * 2); e.style.transform = `translateY(${(1 - out(q)) * 40}px)`;
+  requestAnimationFrame(frame);
+}
+frame(0);
+</script></body></html>
