@@ -3,14 +3,14 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>de.plenarly</groupId>
     <artifactId>plenarly</artifactId>
-    <version>0.1.1-SNAPSHOT</version>
+    <version>0.2.0</version>
     <packaging>quarkus</packaging>
 
     <scm>
         <connection>scm:git:https://github.com/d135-1r43/plenarly.git</connection>
         <developerConnection>scm:git:git@github.com:d135-1r43/plenarly.git</developerConnection>
         <url>https://github.com/d135-1r43/plenarly</url>
-        <tag>HEAD</tag>
+        <tag>v0.2.0</tag>
     </scm>
 
     <properties>
