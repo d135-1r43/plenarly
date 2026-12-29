@@ -52,7 +52,7 @@ export const de: Texts = {
     ],
     qa: 'Das Publikum stellt eigene Fragen',
     qaText: 'Alle können jederzeit am Smartphone eine Frage schreiben. Wer dasselbe wissen will, tippt auf „Unterstützen“. So sehen Sie, was die meisten beschäftigt, und beantworten das zuerst.',
-    qaBacking: (n) => `${n} Personen wollen das auch wissen`,
+    qaBacking: 'So viele wollen das wissen',
     qaSamples: [['Bleibt die Kantine während des Umbaus geöffnet?', 34], ['Wer entscheidet über Homeoffice-Tage?', 21], ['Bekommen wir die Folien im Anschluss?', 8]],
     privacy: 'Was mit den Antworten geschieht',
     privacyText: [

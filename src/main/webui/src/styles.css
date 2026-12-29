@@ -276,9 +276,6 @@ dialog .notice .btn { margin-top: .6rem; }
 .ranking .track { border-radius: .25em; background: rgb(255 255 255 / .22); }
 .ranking .track i { border-radius: .25em; background: #fff; transition-delay: .5s; }
 .ranking ol:has(li:hover) li:not(:hover) { opacity: .3; }
-.asked.wanted li { grid-template-columns: 1fr; gap: .2rem; }
-.wanted p { font-weight: 600; }
-.wanted .backing { font-weight: 400; font-size: 1rem; color: var(--ink-soft); }
 .entries:not(.wall) ul { columns: 3 13em; column-gap: .7em; }
 .entries:not(.wall) ul:not(:has(li:nth-child(5))) { columns: 2; font-size: 1.5em; }
 .entries:not(.wall) ul:has(li:nth-child(13)), .wall .many { font-size: .85em; }
@@ -317,6 +314,16 @@ li:hover > .hide, .hide:focus-visible { opacity: 1; }
 .asked .count { font-size: 1.5rem; font-weight: 640; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .asked .done p, .asked .done .count { opacity: .7; }
 .asked .btn { margin-top: .5rem; }
+/* The example on the landing page has to read as a result: figures first, bars, and a frame like a window */
+.wanted { --bar: var(--signal); --rest: #665b8c; --track: transparent; --thick: .7rem; margin: 0; padding: clamp(1.25rem, 2.5vw, 2rem); border: 1px solid var(--line); border-radius: 8px; background: var(--hall-deep); }
+.wanted figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem 1.5rem; margin-bottom: 1.1rem; }
+.wanted figcaption strong { font-size: 1.25rem; font-weight: 640; }
+.wanted figcaption span { color: var(--ink-soft); }
+.wanted li { grid-template-columns: 4rem minmax(0, 1fr); gap: 1rem; align-items: center; padding: 1.1rem 0; }
+.wanted li:last-child { padding-bottom: 0; }
+.wanted .count { font-size: 2.75rem; line-height: 1; text-align: right; }
+.wanted .leading .count { color: var(--bar); }
+.wanted .track { display: block; margin-top: .5rem; }
 
 /* --- Landing page --- */
 .landing { --gutter: max(clamp(1.25rem, 5vw, 5rem), calc((100vw - 90rem) / 2)); }

@@ -52,7 +52,7 @@ export const en = {
     ],
     qa: 'The audience asks its own questions',
     qaText: 'Anybody can write a question on their phone at any time. Whoever wants to know the same taps “Support”. So you see what matters to most people, and answer that first.',
-    qaBacking: (n: string) => `${n} people want to know this, too`,
+    qaBacking: 'How many want to know',
     qaSamples: [['Will the canteen stay open during the renovation?', 34], ['Who decides about remote days?', 21], ['Can we get the slides afterwards?', 8]] as [string, number][],
     privacy: 'What happens to the answers',
     privacyText: [

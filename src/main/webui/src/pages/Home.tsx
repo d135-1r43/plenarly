@@ -65,9 +65,17 @@ export default function Home() {
           <h2>{t.qa}</h2>
           <p>{t.qaText}</p>
         </div>
-        <ul className="asked wanted">
-          {t.qaSamples.map(([text, votes]) => <li key={text}><p>{text}</p><p className="backing">{t.qaBacking(n(votes))}</p></li>)}
-        </ul>
+        <figure className="wanted">
+          <figcaption><strong>{all.report.questions}</strong><span>{t.qaBacking}</span></figcaption>
+          <ol className="asked">
+            {t.qaSamples.map(([text, votes], i) => (
+              <li key={text} className={i === 0 ? 'leading' : ''}>
+                <span className="count" aria-label={all.slide.votes(votes)}>{n(votes)}</span>
+                <div><p>{text}</p><span className="track" aria-hidden="true"><i style={{ width: `${(votes / t.qaSamples[0][1]) * 100}%` }} /></span></div>
+              </li>
+            ))}
+          </ol>
+        </figure>
       </section>
 
       <section className="band pair ruled">
