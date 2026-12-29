@@ -9,7 +9,9 @@
 # caddy service: https://plenarly.de,https://www.plenarly.de
 # Only secrets and personal details are set there: SMTP_PASSWORD, LEGAL_NAME, LEGAL_ADDRESS, LEGAL_EMAIL.
 # Coolify generates every SERVICE_PASSWORD_*. For any other server use compose.yml.
-# Data: /opt/plenarly/db. Services in Coolify's shared network have names no other project uses.
+#
+# The database is a resource of its own in Coolify, plenarly-db, because Coolify only makes proper dumps of those. It is
+# reached through Coolify's shared network, under its ID. Services in that network have names no other project uses.
 services:
   # Traefik handles HTTPS; Caddy only decides which paths are public
   caddy:
@@ -55,7 +57,7 @@ services:
       QUARKUS_MAILER_FROM: noreply@plenarly.de
       QUARKUS_MAILER_USERNAME: resend
       QUARKUS_MAILER_PASSWORD: ${SMTP_PASSWORD:?}
-      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/plenarly
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://2htrbevg7ikqixuswc6bifxt:5432/plenarly
       QUARKUS_DATASOURCE_USERNAME: plenarly
       QUARKUS_DATASOURCE_PASSWORD: ${SERVICE_PASSWORD_64_PLENARLYDB}
       QUARKUS_OIDC_AUTH_SERVER_URL: http://plenarly-keycloak:8080/auth/realms/plenarly
@@ -71,7 +73,6 @@ services:
       timeout: 3s
       retries: 30
     depends_on:
-      postgres: { condition: service_healthy }
       plenarly-keycloak: { condition: service_healthy }
     networks: [default, coolify]
 
@@ -85,7 +86,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${SERVICE_PASSWORD_64_KEYCLOAKADMIN}
       KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_URL: jdbc:postgresql://2htrbevg7ikqixuswc6bifxt:5432/keycloak
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${SERVICE_PASSWORD_64_KEYCLOAKDB}
       KC_HOSTNAME: https://plenarly.de/auth
@@ -117,25 +118,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 60
-    depends_on:
-      postgres: { condition: service_healthy }
     networks: [default, coolify]
-
-  postgres:
-    image: postgres:18-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
-      PLENARLY_DB_PASSWORD: ${SERVICE_PASSWORD_64_PLENARLYDB}
-      KEYCLOAK_DB_PASSWORD: ${SERVICE_PASSWORD_64_KEYCLOAKDB}
-    volumes:
-      - /opt/plenarly/db:/var/lib/postgresql
-      - ./deploy/create-databases.sh:/docker-entrypoint-initdb.d/create-databases.sh:ro
-    healthcheck:
-      # Over TCP, because the server only listens there once the databases above exist
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
-      interval: 3s
-      retries: 30
 
 networks:
   coolify:
