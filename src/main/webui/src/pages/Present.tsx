@@ -88,7 +88,7 @@ function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: Presen
       <div className="stagebody">
         {slide
           ? <div className="screen" key={slide.id}><div className="screen-inner">
-              <SlideView slide={slide} results={view.results} answered={view.answered} of={view.of} step={view.step}
+              <SlideView slide={slide} results={view.results} answered={view.answered} of={view.of} typing={view.typing} step={view.step}
                 onHide={(what) => send('id' in what ? { t: 'hide-text', id: what.id } : { t: 'hide-word', slide: slide.id, text: what.word })} />
             </div></div>
           : view.invited !== null ? <InvitedLobby view={view} invited={view.invited} onInvite={() => setInviting(true)} />

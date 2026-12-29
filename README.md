@@ -36,6 +36,9 @@ them. How many votes everybody has, and whether several may go to the same answe
 one, and back, with the checkbox *Danach über die Antworten abstimmen*. That works in a running session, too; the answers stay
 unless somebody has voted already.
 
+**Typing:** while people write an answer, the big screen says how many, and answers to open questions get skeletons where the next
+ones will appear. Only the fact that somebody is typing leaves the phone, never the text, and nothing about it is stored.
+
 For an audience without phones, use *Bots* at the bottom of the presenter's screen: they join, answer every slide and ask
 questions. *Entfernen* removes them with everything they said. They exist in development and tests only, never in a production
 build, and not in sessions for invited people.

@@ -176,6 +176,7 @@ export function VotesForm({ slide, update }: { slide: Slide; update: (patch: Par
   return (
     <>
       <Amount label={t.votes} value={votes} least={1} most={50} onChange={(v) => update({ votes: v, perCandidate: Math.min(perCandidate, v) })} />
+      <p className="hint">{t.total(votes)}</p>
       {votes > 1 && <label className="check"><input type="checkbox" checked={perCandidate > 1} onChange={(e) => update({ perCandidate: e.target.checked ? Math.min(votes, 3) : 1 })} /><span>{t.cumulate}<small>{t.cumulateText}</small></span></label>}
       {votes > 1 && perCandidate > 1 && <Amount label={t.perCandidate} value={perCandidate} least={2} most={votes} onChange={(v) => update({ perCandidate: v })} />}
     </>

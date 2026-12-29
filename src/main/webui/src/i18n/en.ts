@@ -25,6 +25,7 @@ export const en = {
     turnout: (n: number, of: number) => `${n} of ${of} have answered`,
     untitled: 'Untitled slide', perDot: (n: number) => `One dot stands for ${n} votes`, option: (n: number) => `Option ${n}`, votes: (n: number, of?: number | null): string => (of != null ? `${n}/${of} votes` : n === 1 ? '1 vote' : `${n} votes`),
     answers: (n: number, of?: number | null): string => (of != null ? `${n}/${of} answers` : n === 1 ? '1 answer' : `${n} answers`), hidden: 'Results are hidden for now', noWords: 'Words appear here as they come in',
+    typing: (n: number): string => (n === 1 ? '1 person is typing' : `${n} people are typing`),
     noTexts: 'Answers appear here as they come in', deviation: (x: string) => `Standard deviation ± ${x}`, average: (x: string) => `${x} on average`, step: (step: number, n: string) => `${step}: ${n}`,
     remove: (text: string) => `Hide “${text}”`,
   },
@@ -96,13 +97,13 @@ export const en = {
     left: (n: number): string => (n === 0 ? 'All votes given' : n === 1 ? '1 vote left' : `${n} votes left`), less: (name: string) => `One vote less for ${name}`, more: (name: string) => `One vote more for ${name}`,
     oneList: (name: string) => `Your votes go to “${name}”. To switch, take them back there first.`, submit: 'Cast ballot', change: 'Change ballot', abstain: 'Abstain', abstained: 'You abstained. You can still vote.', closed: 'The election is closed.',
     candidates: 'Candidates', example: 'Anna Berger\nBen Huber\n…', onePerLine: 'One name per line; pasting is quickest.', tooMany: (n: number, limit: number) => `${n} names are too many, the limit is ${limit}.`,
-    listName: (n: number) => `Name of list ${n}`, addList: 'Add another list', removeList: (n: number) => `Remove list ${n}`, votes: 'Votes per person',
+    listName: (n: number) => `Name of list ${n}`, addList: 'Add another list', removeList: (n: number) => `Remove list ${n}`, votes: 'Votes per ballot', total: (n: number) => `Every participant has ${n === 1 ? '1 vote' : `${n} votes`} in total, not per candidate.`,
     cumulate: 'Cumulative voting', cumulateText: 'Several votes for the same person', perCandidate: 'At most for the same person', mix: 'Mixing lists', mixText: 'Votes for people from several lists', hideText: 'Once the result is shown, the election is closed.',
   },
   ideas: {
     steps: ['Collect', 'Vote', 'Ranking'], others: (n: number): string => (n === 1 ? 'and 1 more' : `and ${n} more`),
     rules: (votes: number, per: number): string => `${votes === 1 ? 'You have 1 vote' : `You have ${votes} votes, ${per === 1 ? 'at most 1 for the same answer' : per === votes ? 'even all for the same answer' : `at most ${per} for the same answer`}`}.`,
-    form: { cumulateText: 'Several votes for the same answer', perCandidate: 'At most for the same answer' },
+    form: { total: (n: number) => `Every participant has ${n === 1 ? '1 vote' : `${n} votes`} in total, not per answer.`, cumulateText: 'Several votes for the same answer', perCandidate: 'At most for the same answer' },
     convert: 'Vote on the answers afterwards', convertText: 'Everybody picks their favourites, then the ranking follows.', hideText: 'During the vote everybody sees the answers.',
   },
   editor: {

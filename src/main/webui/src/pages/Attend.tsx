@@ -8,6 +8,7 @@ import { Ballot } from '../ui/Election';
 import { COLLECT, IdeaBallot } from '../ui/Ideas';
 import { LegalLinks } from '../ui/LegalLinks';
 import { useShuffle } from '../ui/motion';
+import { useTyping } from '../ui/typing';
 
 type Send = (m: object) => boolean;
 
@@ -176,17 +177,22 @@ function Write({ slide, asked, mine, send, max }: { slide: Slide; asked: number 
   const word = slide.kind === 'WORDS';
   const [text, setText] = useState('');
   const left = max - mine.length;
+  const typing = useTyping((on) => send({ t: 'typing', slide: slide.id, on }));
+  function write(next: string) {
+    setText(next);
+    typing(!!next.trim());
+  }
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (send({ t: 'answer', slide: slide.id, asked, text })) setText('');
+    if (send({ t: 'answer', slide: slide.id, asked, text })) write('');
   }
   return (
     <form onSubmit={submit}>
       {left > 0 && (
         <>
           <label className="field">{word ? t.word : t.answer}
-            {word ? <input value={text} maxLength={40} autoComplete="off" enterKeyHint="send" onChange={(e) => setText(e.target.value)} />
-              : <textarea value={text} rows={3} maxLength={250} onChange={(e) => setText(e.target.value)} />}
+            {word ? <input value={text} maxLength={40} autoComplete="off" enterKeyHint="send" onChange={(e) => write(e.target.value)} />
+              : <textarea value={text} rows={3} maxLength={250} onChange={(e) => write(e.target.value)} />}
           </label>
           <button className="btn primary big" disabled={!text.trim()}>{t.send}</button>
         </>

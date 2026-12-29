@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,8 @@ public class Rooms {
     private static final Pattern PARTICIPANT = Pattern.compile("[0-9a-f-]{36}");
     /** Changes within this time reach the screens together, however many people answer at once. */
     private static final int BUNDLE_MS = 150;
+    /** Browsers repeat that somebody is typing more often than this. Whoever goes silent, because their phone sleeps, stops counting. */
+    private static final int TYPING_SECONDS = 12;
     private static final int MAX_MESSAGES = 60;
     private static final long WINDOW_NANOS = TimeUnit.SECONDS.toNanos(10);
 
@@ -62,6 +65,12 @@ public class Rooms {
     private static class Room {
         final Map<String, Client> clients = new ConcurrentHashMap<>();
         final AtomicBoolean dirty = new AtomicBoolean();
+        /** By participant. */
+        final Map<String, Typing> typing = new ConcurrentHashMap<>();
+    }
+
+    /** Somebody is writing an answer to this slide. What they write stays on their phone until they send it. */
+    private record Typing(String slide, long since) {
     }
 
     private static class Client {
@@ -109,8 +118,9 @@ public class Rooms {
     /**
      * {@code results} are missing while they are hidden, so they can't show up on the big screen by accident. {@code answered} counts
      * people out of {@code of}: all who are invited, or else all who are here or have answered this slide before they left.
+     * {@code typing} counts those who are writing an answer right now.
      */
-    record PresenterView(String t, String title, String code, int index, int total, Slide slide, int step, boolean revealed, long answered, int of,
+    record PresenterView(String t, String title, String code, int index, int total, Slide slide, int step, boolean revealed, long answered, int of, int typing,
             Results results, int people, Integer invited, InvitationStore.Mails mails, boolean qaOpen, List<Asking> questions) {
     }
 
@@ -144,6 +154,10 @@ public class Rooms {
                 Client client = clients.get(connection.id());
                 if (client == null) {
                     throw new Refused("bad-message");
+                }
+                if (client.participant != null && "typing".equals(m.t())) {
+                    typing(client.session, client.participant, need(m.slide()), need(m.on()));
+                    return;
                 }
                 if (client.participant == null) {
                     steer(client.session, m);
@@ -225,7 +239,10 @@ public class Rooms {
 
     private void takePart(Long session, String participant, ClientMessage m) {
         switch (m.t()) {
-            case "answer" -> store.answer(session, participant, m);
+            case "answer" -> {
+                store.answer(session, participant, m);
+                typing(session, participant, m.slide(), false);
+            }
             case "ask" -> store.ask(session, participant, m.text());
             case "vote" -> store.vote(session, participant, need(m.id()), need(m.on()));
             default -> throw new Refused("bad-message");
@@ -244,10 +261,46 @@ public class Rooms {
         if (client != null) {
             rooms.computeIfPresent(client.session, (id, room) -> {
                 room.clients.remove(connection.id());
+                if (client.participant != null) {
+                    room.typing.remove(client.participant);
+                }
                 return room.clients.isEmpty() ? null : room;
             });
             touch(client.session);
         }
+    }
+
+    void typing(Long session, String participant, String slide, boolean on) {
+        Room room = rooms.get(session);
+        if (room == null) {
+            return;
+        }
+        if (!on) {
+            if (room.typing.remove(participant) != null) {
+                touch(session);
+            }
+            return;
+        }
+        Typing now = new Typing(slide, System.nanoTime());
+        Typing before = room.typing.put(participant, now);
+        if (before == null || !before.slide.equals(slide)) {
+            touch(session);
+        }
+        timer.schedule(() -> {
+            // Unless they have typed on
+            if (room.typing.remove(participant, now)) {
+                touch(session);
+            }
+        }, TYPING_SECONDS, TimeUnit.SECONDS);
+    }
+
+    /** Whether people write something at this point. */
+    static boolean takesText(Slide slide, int step) {
+        return switch (slide.kind()) {
+            case WORDS, OPEN -> true;
+            case IDEAS -> step == LiveSession.COLLECT;
+            default -> false;
+        };
     }
 
     /** Something about this session changed: everybody connected gets the news shortly. */
@@ -290,7 +343,7 @@ public class Rooms {
                     here.addAll(bots.get().ids(session));
                 }
                 int people = here.size();
-                PresenterView presenter = presenterView(now, here);
+                PresenterView presenter = presenterView(now, here, room.typing.values());
                 Turnout turnout = presenter.invited() == null ? null : new Turnout(presenter.invited(), people, presenter.answered());
                 for (Client c : all) {
                     send(c, c.participant == null ? presenter : audienceView(now, c.participant, turnout));
@@ -301,15 +354,16 @@ public class Rooms {
         }
     }
 
-    private static PresenterView presenterView(Snapshot now, Set<String> here) {
+    private static PresenterView presenterView(Snapshot now, Set<String> here, Collection<Typing> typing) {
         LiveSession s = now.session();
         Slide slide = s.slide();
         boolean visible = slide != null && s.resultsVisible(slide);
         Results results = slide == null ? null : Results.of(slide, now.answers(), s.step(slide));
         Set<String> able = new HashSet<>(here);
         now.answers().forEach(a -> able.add(a.participant));
+        int writing = slide == null || !takesText(slide, s.step(slide)) ? 0 : (int) typing.stream().filter(t -> t.slide.equals(slide.id())).count();
         return new PresenterView("presenter", s.title, s.code, s.slideIndex, s.slides.size(), slide, slide == null ? 0 : s.step(slide), visible,
-                results == null ? 0 : results.people(), s.invited == null ? able.size() : s.invited,
+                results == null ? 0 : results.people(), s.invited == null ? able.size() : s.invited, writing,
                 visible ? results : null, here.size(), s.invited, now.mails(), s.qaOpen, questions(now, null));
     }
 

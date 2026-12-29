@@ -24,7 +24,9 @@ export interface PresenterView {
   step: number; revealed: boolean;
   answered: number;
   /** How many could have answered. */
-  of: number; results: Results | null; people: number;
+  of: number;
+  /** How many are writing an answer right now. */
+  typing: number; results: Results | null; people: number;
   /** Null when the code is enough to take part. */
   invited: number | null; mails: { pending: number; sent: number; failed: number } | null; qaOpen: boolean; questions: Question[];
 }

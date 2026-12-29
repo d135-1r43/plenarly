@@ -122,7 +122,16 @@ class Bots {
         String question = slide.id() + ' ' + slide.fingerprint() + ' ' + step;
         for (Bot bot : bots) {
             if (bot.answered.add(question)) {
-                later(session, () -> {
+                long delay = random.nextLong(slowest.toMillis() + 1);
+                boolean writes = Rooms.takesText(slide, step);
+                if (writes) {
+                    later(session, Math.max(0, delay - 1500 - random.nextInt(2500)), () -> {
+                        if (bots.contains(bot) && audiences.get(session) == bots) {
+                            rooms.typing(session, bot.id, slide.id(), true);
+                        }
+                    });
+                }
+                later(session, delay, () -> {
                     try {
                         if (bots.contains(bot) && audiences.get(session) == bots) {
                             store.answer(session, bot.id, ideas == null ? answer(slide) : vote(slide, ideas));
@@ -130,6 +139,10 @@ class Bots {
                     } catch (Refused e) {
                         // Too late. It tries again when the slide comes back.
                         bot.answered.remove(question);
+                    } finally {
+                        if (writes) {
+                            rooms.typing(session, bot.id, slide.id(), false);
+                        }
                     }
                 });
             }
@@ -137,6 +150,10 @@ class Bots {
     }
 
     private void later(Long session, Runnable what) {
+        later(session, random.nextLong(slowest.toMillis() + 1), what);
+    }
+
+    private void later(Long session, long delay, Runnable what) {
         timer.schedule(() -> {
             try {
                 what.run();
@@ -144,7 +161,7 @@ class Bots {
             } catch (RuntimeException e) {
                 LOG.warnf(e, "A bot in session %d stumbled", session);
             }
-        }, random.nextLong(slowest.toMillis() + 1), TimeUnit.MILLISECONDS);
+        }, delay, TimeUnit.MILLISECONDS);
     }
 
     private void talk(Long session, Bot bot) {

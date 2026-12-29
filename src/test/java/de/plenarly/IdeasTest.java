@@ -76,6 +76,36 @@ class IdeasTest {
         as("alice").body(deck("Club", slides).put("version", version).encode()).put("/api/decks/" + deck).then().statusCode(200);
     }
 
+    private static JsonObject typing(String slide, boolean on) {
+        return new JsonObject().put("t", "typing").put("slide", slide).put("on", on);
+    }
+
+    @Test
+    void theStageKnowsHowManyAreTyping() throws Exception {
+        LiveClient stage = start(ideas(3, 2), slide("end", "CONTENT", "Bye"));
+        LiveClient ada = guest();
+        LiveClient bo = guest();
+        ada.send(typing("plan", true));
+        bo.send(typing("plan", true));
+        stage.await(m -> m.getInteger("typing") == 2);
+        bo.send(typing("plan", false));
+        stage.await(m -> m.getInteger("typing") == 1);
+        // The answer takes the place of the skeleton at once
+        ada.send(text("Lights"));
+        assertEquals(0, stage.await(m -> m.getLong("answered") == 1).getInteger("typing"));
+
+        bo.send(typing("plan", true));
+        stage.await(m -> m.getInteger("typing") == 1);
+        bo.socket.closeAndAwait();
+        stage.await(m -> m.getInteger("people") == 1 && m.getInteger("typing") == 0);
+
+        // Nobody writes during the vote
+        ada.send(typing("plan", true));
+        stage.await(m -> m.getInteger("typing") == 1);
+        stage.send(next());
+        assertEquals(0, stage.await(m -> m.getInteger("step") == 1).getInteger("typing"));
+    }
+
     @Test
     void fromTheFirstIdeaToTheRanking() throws Exception {
         LiveClient stage = start(ideas(3, 2), slide("end", "CONTENT", "Bye"));

@@ -1,6 +1,7 @@
-import { useState, type PointerEvent } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 import { chartOf, imageUrl, type Results, type Slide } from '../api';
 import { useLanguage } from '../i18n';
+import { Carry } from './Carry';
 import { Cloud } from './Cloud';
 import { Curves } from './Curves';
 import { Cast, Rules, Tally, useFit } from './Election';
@@ -8,6 +9,7 @@ import { Hall } from './Hall';
 import { COLLECT, Ranking, RANKING, Steps } from './Ideas';
 import { useRolling } from './motion';
 import { Seats, votesPerDot } from './Seats';
+import { Wall } from './Wall';
 
 interface Props {
   slide: Slide;
@@ -16,6 +18,8 @@ interface Props {
   answered?: number;
   /** How many could have answered. */
   of?: number | null;
+  /** How many are writing right now. */
+  typing?: number;
   /** Only for slides with several steps. */
   step?: number;
   /** Shows everything, however long it gets. */
@@ -27,28 +31,29 @@ interface Props {
 const EMPTY: Results = { people: 0, counts: null, ratings: null, words: null, entries: null, abstained: null };
 
 /** One slide the way the room sees it. All sizes follow the font size of the surrounding `.screen` or page. */
-export function SlideView({ slide, results, answered, of, step = results?.counts ? RANKING : COLLECT, whole, onHide }: Props) {
+export function SlideView({ slide, results, answered, of, typing = 0, step = results?.counts ? RANKING : COLLECT, whole, onHide }: Props) {
   const { t: { slide: t } } = useLanguage();
   const asks = slide.kind !== 'CONTENT';
   const ideas = slide.kind === 'IDEAS';
   const voting = ideas && step !== COLLECT;
   const people = results?.people ?? answered ?? 0;
+  const text = useRef<HTMLDivElement>(null);
   return (
     <article className={`slide is-${slide.kind.toLowerCase()} ${slide.image ? 'has-image' : ''}`}>
-      <div className="slide-text">
+      <Carry within={text} step={step}><div className="slide-text" ref={text}>
         <h2 className={slide.title ? '' : 'faint'}>{slide.title || t.untitled}</h2>
         {ideas && !whole && <Steps step={step} />}
         {slide.text && <p className="slide-body">{slide.text}</p>}
         {voting && step !== RANKING && <Rules slide={slide} />}
-        {voting && step === RANKING && results ? <Ranking results={results} all={whole} /> : slide.kind === 'ELECTION' ? <Tally slide={slide} results={results} /> : asks && (results ? <Chart slide={slide} results={results} of={of} voting={voting} onHide={onHide} /> : <p className="concealed">{t.hidden}</p>)}
-        {asks && !(results && chartOf(slide) !== 'BARS' && of == null) && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people, of) : slide.kind === 'ELECTION' || voting ? t.ballots(people, of) : t.answers(people, of)}{(slide.kind === 'ELECTION' || (voting && step === RANKING)) && <Cast results={results} />}</p>}
-      </div>
+        {voting && step === RANKING && results ? <Ranking results={results} all={whole} /> : slide.kind === 'ELECTION' ? <Tally slide={slide} results={results} /> : asks && (results ? <Chart slide={slide} results={results} of={of} typing={typing} voting={voting} whole={whole} onHide={onHide} /> : <p className="concealed">{t.hidden}</p>)}
+        {asks && !(results && chartOf(slide) !== 'BARS' && of == null) && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people, of) : slide.kind === 'ELECTION' || voting ? t.ballots(people, of) : t.answers(people, of)}{(slide.kind === 'ELECTION' || (voting && step === RANKING)) && <Cast results={results} />}{typing > 0 && <span className="typing">{t.typing(typing)}</span>}</p>}
+      </div></Carry>
       {slide.image && <img src={imageUrl(slide.image)} alt="" />}
     </article>
   );
 }
 
-function Chart({ slide, results, of, voting, onHide }: Pick<Props, 'slide' | 'of' | 'onHide'> & { results: Results; voting: boolean }) {
+function Chart({ slide, results, of, typing, voting, whole, onHide }: Pick<Props, 'slide' | 'of' | 'whole' | 'onHide'> & { results: Results; typing: number; voting: boolean }) {
   const { t: { slide: t }, n } = useLanguage();
   switch (slide.kind) {
     case 'CHOICE': {
@@ -80,7 +85,8 @@ function Chart({ slide, results, of, voting, onHide }: Pick<Props, 'slide' | 'of
     case 'IDEAS':
     case 'OPEN': {
       const entries = results.entries ?? [];
-      if (!entries.length) return <p className="faint">{t.noTexts}</p>;
+      if (!entries.length && !typing) return <p className="faint">{t.noTexts}</p>;
+      if (!voting && !whole) return <Wall entries={entries} typing={typing}>{(e) => <Entry entry={e} onHide={onHide} />}</Wall>;
       return <Entries entries={entries} whole={voting} onHide={onHide} />;
     }
     default: return null;
@@ -89,13 +95,17 @@ function Chart({ slide, results, of, voting, onHide }: Pick<Props, 'slide' | 'of
 
 /** What people wrote. `whole`: everything has to be on the screen at once, however small, because people choose from it. */
 function Entries({ entries, whole, onHide }: Pick<Props, 'whole' | 'onHide'> & { entries: { id: number; text: string }[] }) {
-  const { t: { slide: t } } = useLanguage();
   const box = useFit(!!whole);
   return (
     <div className={`entries ${whole ? 'fitted' : ''}`} ref={box}><ul>
-      {entries.map((e) => <li key={e.id} className={`vote${Math.abs(e.id) % 8}`}><span>{e.text}</span>{onHide && <Hide label={t.remove(e.text)} onClick={() => onHide({ id: e.id })} />}</li>)}
+      {entries.map((e) => <li key={e.id} data-card={e.id} className={`vote${Math.abs(e.id) % 8}`}><Entry entry={e} onHide={onHide} /></li>)}
     </ul></div>
   );
+}
+
+function Entry({ entry, onHide }: Pick<Props, 'onHide'> & { entry: { id: number; text: string } }) {
+  const { t: { slide: t } } = useLanguage();
+  return <><span>{entry.text}</span>{onHide && <Hide label={t.remove(entry.text)} onClick={() => onHide({ id: entry.id })} />}</>;
 }
 
 /** The half circle with its legend. Pointing at one answer, in either of them, brings it forward while the speaker talks about it. */

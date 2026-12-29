@@ -25,6 +25,7 @@ export const de: Texts = {
     turnout: (n, of) => `${n} von ${of} haben geantwortet`,
     untitled: 'Folie ohne Titel', perDot: (n) => `Ein Punkt steht für ${n} Stimmen`, option: (n) => `Option ${n}`, votes: (n, of) => (of != null ? `${n}/${of} Stimmen` : n === 1 ? '1 Stimme' : `${n} Stimmen`),
     answers: (n, of) => (of != null ? `${n}/${of} Antworten` : n === 1 ? '1 Antwort' : `${n} Antworten`), hidden: 'Die Ergebnisse sind noch verdeckt', noWords: 'Hier erscheinen die Wörter, sobald sie eintreffen',
+    typing: (n) => (n === 1 ? '1 Person schreibt gerade' : `${n} Personen schreiben gerade`),
     noTexts: 'Hier erscheinen die Antworten, sobald sie eintreffen', deviation: (x) => `Standardabweichung ± ${x}`, average: (x) => `${x} im Durchschnitt`, step: (step, n) => `${step}: ${n}`,
     remove: (text) => `„${text}“ ausblenden`,
   },
@@ -95,13 +96,13 @@ export const de: Texts = {
     left: (n) => (n === 0 ? 'Alle Stimmen vergeben' : n === 1 ? 'Noch 1 Stimme' : `Noch ${n} Stimmen`), less: (name) => `Eine Stimme weniger für ${name}`, more: (name) => `Eine Stimme mehr für ${name}`,
     oneList: (name) => `Ihre Stimmen gehen an „${name}“. Um zu wechseln, nehmen Sie sie dort zurück.`, submit: 'Stimmzettel abgeben', change: 'Stimmzettel ändern', abstain: 'Enthalten', abstained: 'Sie haben sich enthalten. Sie können noch wählen.', closed: 'Die Wahl ist geschlossen.',
     candidates: 'Zur Wahl stehen', example: 'Anna Berger\nBen Huber\n…', onePerLine: 'Ein Name pro Zeile, am schnellsten durch Einfügen.', tooMany: (n, limit) => `${n} Namen sind zu viele, höchstens ${limit} sind möglich.`,
-    listName: (n) => `Name der Liste ${n}`, addList: 'Weitere Liste', removeList: (n) => `Liste ${n} entfernen`, votes: 'Stimmen pro Person',
+    listName: (n) => `Name der Liste ${n}`, addList: 'Weitere Liste', removeList: (n) => `Liste ${n} entfernen`, votes: 'Stimmen pro Stimmzettel', total: (n) => `Jede teilnehmende Person hat insgesamt ${n === 1 ? '1 Stimme' : `${n} Stimmen`}, nicht pro Name.`,
     cumulate: 'Kumulieren', cumulateText: 'Mehrere Stimmen für dieselbe Person', perCandidate: 'Höchstens für dieselbe Person', mix: 'Panaschieren', mixText: 'Stimmen auf mehrere Listen verteilen', hideText: 'Sobald das Ergebnis zu sehen ist, ist die Wahl geschlossen.',
   },
   ideas: {
     steps: ['Sammeln', 'Wählen', 'Rangliste'], others: (n) => (n === 1 ? 'und 1 weitere' : `und ${n} weitere`),
     rules: (votes, per) => `${votes === 1 ? 'Sie haben 1 Stimme' : `Sie haben ${votes} Stimmen, ${per === 1 ? 'höchstens 1 für dieselbe Antwort' : per === votes ? 'auch alle für dieselbe Antwort' : `höchstens ${per} für dieselbe Antwort`}`}.`,
-    form: { cumulateText: 'Mehrere Stimmen für dieselbe Antwort', perCandidate: 'Höchstens für dieselbe Antwort' },
+    form: { total: (n) => `Jede teilnehmende Person hat insgesamt ${n === 1 ? '1 Stimme' : `${n} Stimmen`}, nicht pro Antwort.`, cumulateText: 'Mehrere Stimmen für dieselbe Antwort', perCandidate: 'Höchstens für dieselbe Antwort' },
     convert: 'Danach über die Antworten abstimmen', convertText: 'Alle wählen ihre Favoriten, dann kommt die Rangliste.', hideText: 'Beim Wählen sind die Antworten für alle zu sehen.',
   },
   editor: {
