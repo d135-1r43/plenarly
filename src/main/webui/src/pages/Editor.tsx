@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError, blankSlide, chartOf, complete, KINDS, signInAgain, randomId, type Kind, type Slide } from '../api';
+import { api, ApiError, blankSlide, canWeave, chartOf, complete, KINDS, signInAgain, randomId, type Kind, type Slide } from '../api';
 import { useLanguage } from '../i18n';
 import { Desk, Problem, useAttempt } from '../ui/Desk';
 import { OpenSession } from '../ui/Invite';
@@ -250,6 +250,18 @@ function Form({ slide, update, voteAbove }: { slide: Slide; update: (patch: Part
               <svg viewBox="0 0 32 18" aria-hidden="true"><path d="M5 15.500h0M8.200 7.700h0M16 4.500h0M23.800 7.700h0M27 15.500h0M11 15.500h0M16 10.900h0M21 15.500h0" strokeWidth="4.4" strokeLinecap="round" /></svg>{t.dots}</label>
           </div>
           {slide.multiple && <p className="hint">{t.fanNeedsOne}</p>}
+        </fieldset>
+      )}
+      {slide.kind === 'SCALE' && (
+        <fieldset className="field">
+          <legend>{t.chart}</legend>
+          <div className="charts">
+            <label><input type="radio" name="chart" checked={chartOf(slide) === 'BARS'} onChange={() => update({ chart: 'BARS' })} />
+              <svg viewBox="0 0 32 18" aria-hidden="true"><path d="M1 16.500C8 16.500 8 3 13 3S18 16.500 25 16.500M9 16.500C16 16.500 17 8 21 8S25 16.500 31 16.500" strokeWidth="2" strokeLinecap="round" /></svg>{t.curves}</label>
+            <label><input type="radio" name="chart" checked={chartOf(slide) === 'WEB'} disabled={!canWeave(slide)} onChange={() => update({ chart: 'WEB' })} />
+              <svg viewBox="0 0 32 18" aria-hidden="true"><path d="M16 1L24.600 7.200L21.300 17H10.700L7.400 7.200ZM16 10V1M16 10L24.600 7.200M16 10L21.300 17M16 10L10.700 17M16 10L7.400 7.200" strokeWidth=".8" strokeLinejoin="round" /><path d="M16 3.500L20.500 8.500L19.500 14.600L13.200 13.900L9.500 7.900Z" strokeWidth="2" strokeLinejoin="round" /></svg>{t.web}</label>
+          </div>
+          {!canWeave(slide) && <p className="hint">{t.webNeedsThree}</p>}
         </fieldset>
       )}
       {asks && <label className="check"><input type="checkbox" checked={slide.hideResults} onChange={(e) => update({ hideResults: e.target.checked })} /><span>{t.hideResults}{slide.kind === 'ELECTION' && <small>{election.hideText}</small>}{slide.kind === 'IDEAS' && <small>{ideas.hideText}</small>}</span></label>}

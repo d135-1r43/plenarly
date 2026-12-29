@@ -97,6 +97,8 @@ const DEMOS: Record<string, { slide: Slide; results: Results }> = {
   },
 };
 
+for (const kind of ['rating', 'rating-many']) DEMOS[kind.replace('rating', 'web')] = { ...DEMOS[kind], slide: { ...DEMOS[kind].slide, chart: 'WEB' } };
+
 export default function Demo() {
   const demo = DEMOS[useParams().kind ?? ''];
   if (!demo) return null;

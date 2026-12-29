@@ -112,6 +112,7 @@ export const en = {
     wrongType: 'This file can’t be used. Choose a PNG, JPEG, WebP or GIF.', uploadFailed: 'The image could not be uploaded.',
     options: 'Options', statements: 'Statements', addOption: 'Add option', addStatement: 'Add statement', removeOption: (n: number) => `Remove ${n}`,
     chart: 'Show result as', bars: 'Bars', fan: 'Fan', dots: 'Dots', fanNeedsOne: 'Fan and dots show parts of a whole. They are available when everyone picks one option.',
+    curves: 'Curves', web: 'Web', webNeedsThree: 'The web is available with three or more statements.',
     multiple: 'People can pick several options', hideResults: 'Hide results until I reveal them', low: 'Label for 1', high: 'Label for 5',
     up: 'Move up', down: 'Move down', duplicate: 'Duplicate', remove: 'Delete', removed: 'Slide deleted.', undo: 'Undo',
     empty: 'This presentation has no slides yet.', saved: 'Saved', saving: 'Saving…', unsaved: 'Not saved.',

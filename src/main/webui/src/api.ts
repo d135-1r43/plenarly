@@ -6,7 +6,7 @@ export const STEPS = 5;
 
 export interface Slide {
   id: string; kind: Kind; title: string; text: string | null; image: string | null; options: string[];
-  multiple: boolean; hideResults: boolean; low: string | null; high: string | null; chart: 'BARS' | 'FAN' | 'DOTS';
+  multiple: boolean; hideResults: boolean; low: string | null; high: string | null; chart: 'BARS' | 'FAN' | 'DOTS' | 'WEB';
   /** Only for elections: the candidates, in one list without a name or in several. */
   lists: { name: string; candidates: string[] }[]; votes: number; perCandidate: number; mixed: boolean;
 }
@@ -145,8 +145,14 @@ export const blankSlide = (kind: Kind): Slide => ({
   lists: kind === 'ELECTION' ? [{ name: '', candidates: [] }] : [], votes: kind === 'ELECTION' || kind === 'IDEAS' ? 3 : 1, perCandidate: 1, mixed: true,
 });
 
-/** Fan and dots show parts of a whole, so everyone has to have exactly one answer in them. */
-export const chartOf = (s: Slide) => (s.kind === 'CHOICE' && !s.multiple ? s.chart : 'BARS');
+/** A web with fewer threads than this has no area. */
+export const canWeave = (s: Slide) => s.options.filter((o) => o.trim()).length >= 3;
+
+/** How the result is drawn. Ratings are curves unless they are a web. Fan and dots show parts of a whole, so everyone has to have exactly one answer in them. */
+export const chartOf = (s: Slide): Slide['chart'] => {
+  if (s.kind === 'SCALE') return s.chart === 'WEB' && canWeave(s) ? 'WEB' : 'BARS';
+  return s.kind === 'CHOICE' && !s.multiple && s.chart !== 'WEB' ? s.chart : 'BARS';
+};
 
 /** Counted through all lists, the way ballots and results refer to them. */
 export const candidates = (s: Slide) => s.lists.flatMap((l) => l.candidates);

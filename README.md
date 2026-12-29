@@ -3,7 +3,8 @@
 Live polls, word clouds, ratings, open questions and audience Q&A inside a presentation. The presenter shows the slides on
 a big screen; the audience answers on their phones, without an app or an account.
 
-- **Slides:** content (title, text, image), poll, election, word cloud, rating from 1 to 5, open question
+- **Slides:** content (title, text, image), poll, election, word cloud, rating from 1 to 5, open question. Ratings are drawn
+  as curves or, from three statements on, as a spider's web of the averages
 - **Elections:** up to 60 candidates, in one or several lists, and a number of votes per person. Optionally several votes for the
   same candidate (cumulative voting) and votes across lists. People can abstain. Showing the result closes the election
 - **Presenting:** full screen, keyboard and clicker control, results that stay hidden until they are revealed
@@ -43,12 +44,13 @@ For an audience without phones, use *Bots* at the bottom of the presenter's scre
 questions. *Entfernen* removes them with everything they said. They exist in development and tests only, never in a production
 build, and not in sessions for invited people.
 
-Every result slide with sample answers, for design work: `/demo/poll`, `/demo/fan`, `/demo/dots`, `/demo/words`, `/demo/rating`,
+Every result slide with sample answers, for design work: `/demo/poll`, `/demo/fan`, `/demo/dots`, `/demo/words`, `/demo/rating`, `/demo/web`,
 `/demo/open`, `/demo/ideas`, `/demo/election` and `/demo/election-lists`. They exist in development only.
 
 The `dev` account always has sample presentations, from `src/main/resources/db/dev/`. One is an election that is under way,
 with ballots already cast: vote at `/s/202700`, present it at `/present/-2`. Another is a poll drawn as dots, at
-`/s/202701` and `/present/-3`, and one collects ideas and votes on them, at `/s/202702` and `/present/-4`. Development data lives in `.dev-db/`;
+`/s/202701` and `/present/-3`, and one collects ideas and votes on them, at `/s/202702` and `/present/-4`.
+A rating drawn as a web is at `/s/202703` and `/present/-5`. Development data lives in `.dev-db/`;
 delete that folder to start over. Keycloak's admin console is at <http://localhost:8190/auth/admin> (admin / admin).
 
 | Port | Used by |

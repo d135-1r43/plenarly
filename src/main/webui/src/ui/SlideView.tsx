@@ -10,6 +10,7 @@ import { COLLECT, Ranking, RANKING, Steps } from './Ideas';
 import { useRolling } from './motion';
 import { Seats, votesPerDot } from './Seats';
 import { Wall } from './Wall';
+import { Web } from './Web';
 
 interface Props {
   slide: Slide;
@@ -46,7 +47,7 @@ export function SlideView({ slide, results, answered, of, typing = 0, step = res
         {slide.text && <p className="slide-body">{slide.text}</p>}
         {voting && step !== RANKING && <Rules slide={slide} />}
         {voting && step === RANKING && results ? <Ranking results={results} all={whole} /> : slide.kind === 'ELECTION' ? <Tally slide={slide} results={results} /> : asks && (results ? <Chart slide={slide} results={results} of={of} typing={typing} voting={voting} whole={whole} onHide={onHide} /> : <p className="concealed">{t.hidden}</p>)}
-        {asks && !(results && chartOf(slide) !== 'BARS' && of == null) && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people, of) : slide.kind === 'ELECTION' || voting ? t.ballots(people, of) : t.answers(people, of)}{(slide.kind === 'ELECTION' || (voting && step === RANKING)) && <Cast results={results} />}{typing > 0 && <span className="typing">{t.typing(typing)}</span>}</p>}
+        {asks && !(results && slide.kind === 'CHOICE' && chartOf(slide) !== 'BARS' && of == null) && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people, of) : slide.kind === 'ELECTION' || voting ? t.ballots(people, of) : t.answers(people, of)}{(slide.kind === 'ELECTION' || (voting && step === RANKING)) && <Cast results={results} />}{typing > 0 && <span className="typing">{t.typing(typing)}</span>}</p>}
       </div></Carry>
       {slide.image && <img src={imageUrl(slide.image)} alt="" />}
     </article>
@@ -76,7 +77,7 @@ function Chart({ slide, results, of, typing, voting, whole, onHide }: Pick<Props
         </ul>
       );
     }
-    case 'SCALE': return <Curves slide={slide} results={results} />;
+    case 'SCALE': return chartOf(slide) === 'WEB' ? <Web slide={slide} results={results} /> : <Curves slide={slide} results={results} />;
     case 'WORDS': {
       const words = (results.words ?? []).slice(0, 40);
       if (!words.length) return <p className="faint">{t.noWords}</p>;

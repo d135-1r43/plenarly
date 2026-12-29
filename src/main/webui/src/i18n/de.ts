@@ -111,6 +111,7 @@ export const de: Texts = {
     wrongType: 'Diese Datei lässt sich nicht verwenden. Wählen Sie PNG, JPEG, WebP oder GIF.', uploadFailed: 'Das Bild konnte nicht hochgeladen werden.',
     options: 'Optionen', statements: 'Aussagen', addOption: 'Option hinzufügen', addStatement: 'Aussage hinzufügen', removeOption: (n) => `${n} entfernen`,
     chart: 'Ergebnis zeigen als', bars: 'Balken', fan: 'Fächer', dots: 'Punkte', fanNeedsOne: 'Fächer und Punkte zeigen Teile eines Ganzen. Sie sind verfügbar, wenn jede Person nur eine Option wählt.',
+    curves: 'Kurven', web: 'Netz', webNeedsThree: 'Das Netz ist ab drei Aussagen verfügbar.',
     multiple: 'Mehrere Optionen dürfen gewählt werden', hideResults: 'Ergebnisse verdecken, bis ich sie zeige', low: 'Beschriftung für 1', high: 'Beschriftung für 5',
     up: 'Nach oben', down: 'Nach unten', duplicate: 'Duplizieren', remove: 'Löschen', removed: 'Folie gelöscht.', undo: 'Rückgängig',
     empty: 'Diese Präsentation hat noch keine Folien.', saved: 'Gespeichert', saving: 'Wird gespeichert…', unsaved: 'Nicht gespeichert.',

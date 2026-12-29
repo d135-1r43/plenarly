@@ -51,6 +51,12 @@ class DeckResourceTest {
     }
 
     @Test
+    void authorsChooseHowARatingIsDrawn() {
+        int id = create("alice", deck("Mine", slide("a", "SCALE", "How was it?", "Food", "Music", "Room"), slide("b", "SCALE", "And now?", "Food", "Music", "Room").put("chart", "WEB")));
+        as("alice").get("/api/decks/" + id).then().body("slides.chart", contains("BARS", "WEB"));
+    }
+
+    @Test
     void nobodyReachesSomeoneElsesDeck() {
         int id = create("alice", deck("Secret", slide("a", "OPEN", "Why?")));
         as("bob").get("/api/decks").then().body("$", hasSize(0));

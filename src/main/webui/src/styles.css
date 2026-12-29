@@ -216,6 +216,55 @@ dialog .notice .btn { margin-top: .6rem; }
 .curves .legend .aside { opacity: .35; }
 .curves .legend .value { font-size: 1.2em; font-weight: 700; }
 .curves .legend .value > span { min-width: 0; }
+/* The web: each statement stands at the end of its thread. Where there is no room for that, in a legend */
+.webbed { container: webbed / inline-size; }
+.screen .webbed { flex: 1; min-height: 0; }
+.spun { display: grid; gap: 1.5em; align-items: center; height: 100%; }
+.screen .spun { grid-template: minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 2fr); }
+.webside { display: flex; flex-direction: column; gap: .6em; min-width: 0; height: 100%; }
+.web { container-type: size; position: relative; width: 100%; aspect-ratio: 1; }
+.screen .web { flex: 1; min-height: 0; aspect-ratio: auto; }
+.net { --net: min(100cqw - 1.5em, (100cqh - 1.5em) / var(--tall)); position: absolute; left: 50%; top: 50%; translate: -50% -50%; isolation: isolate; width: var(--net); height: var(--net); }
+.net svg, .woven, .woven i { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.net path { fill: none; vector-effect: non-scaling-stroke; }
+.ring, .thread { stroke: var(--edge); stroke-width: 1px; }
+.screen :is(.ring, .thread:not(.chosen)) { stroke: var(--track); }
+.thread { transition: stroke .25s; }
+.thread.chosen { stroke: currentColor; }
+.woven { color: var(--plum); transform-origin: center; }
+.woven i { background: var(--grain) 0 0 / 400px, linear-gradient(rgb(255 255 255 / 0), rgb(255 255 255 / .5)) currentColor; background-blend-mode: soft-light, normal; opacity: .3; transition: clip-path .7s var(--glide); }
+.woven path { stroke: currentColor; stroke-width: .16em; stroke-linejoin: round; transition: d .7s var(--glide); }
+.net > b { position: absolute; translate: -50% -50%; font-size: .6em; font-weight: 400; line-height: 1; opacity: .55; pointer-events: none; }
+.net .deviation { stroke: var(--plum); stroke-width: .4em; stroke-linecap: round; opacity: 0; transition: opacity .25s; }
+.net .deviation.chosen { opacity: 1; }
+.knot { position: absolute; width: 0; height: 0; transition: left .7s var(--glide), top .7s var(--glide), opacity .25s; }
+.knot i { position: absolute; width: .8em; height: .8em; translate: -50% -50%; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 .12em #fff; transition: scale .3s var(--glide); }
+.knot i::after { content: ''; position: absolute; inset: -.6em; }
+.knot.chosen i { scale: 1.4; }
+.knot small { position: absolute; bottom: 1.1em; translate: -50%; padding: .35em .7em; border-radius: .3em; background: var(--plum); color: #fff; font-size: .85em; font-weight: 600; line-height: 1.2; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.knot.aside { opacity: .2; }
+.knot.chosen { z-index: 1; }
+.knot.chosen small { opacity: 1; }
+.spoke { display: none; position: absolute; left: calc(50% + var(--x) * 50% + var(--side) * 1.8em); top: calc(50% + var(--y) * 50%); width: max-content; max-width: min(17em, 50cqw - var(--side) * var(--x) * var(--net) / 2 - 1.8em); font-size: .85em; line-height: 1.2; opacity: .75; overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 12 4 4; cursor: default; transition: opacity .25s; }
+.spoke b { margin-left: .5em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.spoke.chosen { opacity: 1; }
+.spoke.aside { opacity: .35; }
+.spun .legend li { cursor: default; transition: opacity .25s; }
+.spun .legend .aside { opacity: .35; }
+.spun .legend .value > span { min-width: 0; }
+.scale-ends { display: flex; flex-wrap: wrap; justify-content: center; gap: .2em 1.5em; font-size: .7em; line-height: 1.2; opacity: .65; }
+.scale-ends b { font-weight: 400; }
+@container webbed (min-width: 36em) {
+  .spun, .screen .spun { grid-template-columns: minmax(0, 1fr); }
+  .web { aspect-ratio: 2; }
+  .net { --net: min(100cqw - 20em, (100cqh - 1.5em) / var(--tall)); }
+  .spoke { display: block; }
+  /* On the big screen the web reaches down beside the number of answers, and the ends of the scale stand opposite of that */
+  .screen .spun { position: relative; height: calc(100% + 2.6em); }
+  .screen .scale-ends { position: absolute; right: 0; bottom: .2em; display: grid; }
+  .screen .spoke.low { max-width: 11em; }
+  .spun .legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .axis { position: relative; padding: 2.5em 0 0; display: flex; justify-content: space-between; gap: 1em; font-size: .85em; line-height: 1.2; }
 .axis b { position: absolute; top: 1.15em; translate: -50%; font-weight: 650; }
 .ends { display: flex; justify-content: space-between; gap: 1em; font-size: .9em; opacity: .85; }
@@ -614,6 +663,8 @@ td:last-child { padding-right: 0; }
   .bars li:nth-child(4) i { transition-delay: 150ms; }
   .bars li:nth-child(n + 5) i { transition-delay: 200ms; }
   .curve { animation: unroll .8s var(--glide) backwards; }
+  .woven { animation: weave .8s var(--glide) backwards; }
+  .knot { animation: fade .4s .4s backwards; }
   .cloud li, .entries li { animation: fade .4s backwards; }
   .ranking li { animation: fade .4s backwards; }
   /* The column makes room first */
@@ -644,6 +695,7 @@ td:last-child { padding-right: 0; }
 @keyframes shimmer { to { background-position: 0 0; } }
 @keyframes enter { from { opacity: 0; transform: translateX(2rem); } }
 @keyframes unroll { from { clip-path: inset(-1em 100% 0 0); } to { clip-path: inset(-1em 0 0); } }
+@keyframes weave { from { opacity: 0; transform: scale(0); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes bump { 40% { transform: scale(1.12); } }
 
@@ -681,4 +733,4 @@ td:last-child { padding-right: 0; }
   .questions { position: absolute; inset: 0; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-@media print { .deskbar, .pagehead .btn { display: none; } .reported { break-inside: avoid; } .track i, .curve i, .average strong, .entries li, .ranking li, .cloud span, .key { print-color-adjust: exact; } }
+@media print { .deskbar, .pagehead .btn { display: none; } .reported { break-inside: avoid; } .track i, .curve i, .average strong, .woven i, .knot i, .entries li, .ranking li, .cloud span, .key { print-color-adjust: exact; } }

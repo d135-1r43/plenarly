@@ -45,8 +45,8 @@ function lanes(means: number[]) {
   });
 }
 
-/** How the statements were rated: one curve each over the scale, with its average, and its standard deviation on pointing at it. */
-export function Curves({ slide, results }: { slide: Slide; results: Results }) {
+/** The figures behind the drawings of a rating, and which statement somebody points at. */
+export function useRatings(slide: Slide, results: Results) {
   const { t: { slide: t } } = useLanguage();
   const [chosen, setChosen] = useState<number | null>(null);
   const rows = slide.options.map((statement, i) => {
@@ -56,11 +56,34 @@ export function Curves({ slide, results }: { slide: Slide; results: Results }) {
     const deviation = count ? Math.sqrt(spread.reduce((sum, c, s) => sum + c * (s + 1 - mean) ** 2, 0) / count) : 0;
     return { statement: statement || t.option(i + 1), spread, count, mean, deviation };
   });
-  const highest = Math.max(...rows.flatMap((r) => r.spread.map((c) => c / (r.count || 1)))) || 1;
-  const lane = lanes(rows.map((r) => r.mean));
   const short = (x: number) => x.toLocaleString(document.documentElement.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const state = (i: number) => (chosen === null ? '' : chosen === i ? 'chosen' : 'aside');
   const point = (i: number) => ({ onPointerEnter: () => setChosen(i), onPointerLeave: () => setChosen(null) });
+  return { rows, short, state, point };
+}
+
+/** The statements with their averages. For screen readers they say everything the drawing shows. */
+export function Statements({ slide, ratings: { rows, short, state, point } }: { slide: Slide; ratings: ReturnType<typeof useRatings> }) {
+  const { t: { slide: t } } = useLanguage();
+  return (
+    <ul className="legend">
+      {rows.map(({ statement, spread, count, mean, deviation }, i) => (
+        <li key={i} className={state(i)} {...point(i)}>
+          <i className={`key vote${i}`} aria-hidden="true" />
+          <span className={slide.options[i] ? '' : 'faint'}>{statement}</span>
+          <span className="value" role="img" aria-label={count ? [t.average(short(mean)), t.deviation(short(deviation)), ...spread.map((c, s) => t.step(s + 1, t.votes(c)))].join(', ') : t.votes(0)}><span>{count ? short(mean) : '–'}</span></span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** How the statements were rated: one curve each over the scale, with its average, and its standard deviation on pointing at it. */
+export function Curves({ slide, results }: { slide: Slide; results: Results }) {
+  const ratings = useRatings(slide, results);
+  const { rows, short, state, point } = ratings;
+  const highest = Math.max(...rows.flatMap((r) => r.spread.map((c) => c / (r.count || 1)))) || 1;
+  const lane = lanes(rows.map((r) => r.mean));
   return (
     <div className="curves">
       <div className="graph">
@@ -92,15 +115,7 @@ export function Curves({ slide, results }: { slide: Slide; results: Results }) {
           <span>{slide.low}</span><span>{slide.high}</span>
         </div>
       </div>
-      <ul className="legend">
-        {rows.map(({ statement, spread, count, mean, deviation }, i) => (
-          <li key={i} className={state(i)} {...point(i)}>
-            <i className={`key vote${i}`} aria-hidden="true" />
-            <span className={slide.options[i] ? '' : 'faint'}>{statement}</span>
-            <span className="value" role="img" aria-label={count ? [t.average(short(mean)), t.deviation(short(deviation)), ...spread.map((c, s) => t.step(s + 1, t.votes(c)))].join(', ') : t.votes(0)}><span>{count ? short(mean) : '–'}</span></span>
-          </li>
-        ))}
-      </ul>
+      <Statements slide={slide} ratings={ratings} />
     </div>
   );
 }

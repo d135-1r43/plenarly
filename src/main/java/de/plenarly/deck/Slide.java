@@ -41,9 +41,9 @@ public record Slide(
         IDEAS
     }
 
-    /** How the result of a poll is drawn. */
+    /** How the result of a poll or a rating is drawn. {@code WEB} is for ratings, which are curves with any other value. */
     public enum Chart {
-        BARS, FAN, DOTS
+        BARS, FAN, DOTS, WEB
     }
 
     /** A list of candidates in an election. */
