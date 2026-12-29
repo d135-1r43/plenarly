@@ -8,7 +8,8 @@
 # mounted from ./deploy and ./keycloak must be on the server; watch path compose.coolify.yml; domains on the
 # caddy service: https://plenarly.de,https://www.plenarly.de
 # Only secrets and personal details are set there: SMTP_PASSWORD, LEGAL_NAME, LEGAL_ADDRESS, LEGAL_EMAIL.
-# Coolify generates every SERVICE_PASSWORD_*. Data: /opt/plenarly/db. For any other server use compose.yml.
+# Coolify generates every SERVICE_PASSWORD_*. For any other server use compose.yml.
+# Data: /opt/plenarly/db. Services in Coolify's shared network have names no other project uses.
 services:
   # Traefik handles HTTPS; Caddy only decides which paths are public
   caddy:
@@ -25,9 +26,9 @@ services:
       timeout: 3s
       retries: 10
     depends_on:
-      app: { condition: service_healthy }
+      plenarly-app: { condition: service_healthy }
 
-  app:
+  plenarly-app:
     image: ghcr.io/d135-1r43/plenarly:sha-1a4e34141cefd8bad4bf828e9ca8f77f7a8a2b78
     restart: unless-stopped
     environment:
@@ -57,7 +58,7 @@ services:
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/plenarly
       QUARKUS_DATASOURCE_USERNAME: plenarly
       QUARKUS_DATASOURCE_PASSWORD: ${SERVICE_PASSWORD_64_PLENARLYDB}
-      QUARKUS_OIDC_AUTH_SERVER_URL: http://keycloak:8080/auth/realms/plenarly
+      QUARKUS_OIDC_AUTH_SERVER_URL: http://plenarly-keycloak:8080/auth/realms/plenarly
       QUARKUS_OIDC_CREDENTIALS_SECRET: ${SERVICE_PASSWORD_64_OIDC}
       QUARKUS_OIDC_CONNECTION_DELAY: 60S
       # Only Caddy reaches the app, so its forwarding headers can be trusted
@@ -71,9 +72,10 @@ services:
       retries: 30
     depends_on:
       postgres: { condition: service_healthy }
-      keycloak: { condition: service_healthy }
+      plenarly-keycloak: { condition: service_healthy }
+    networks: [default, coolify]
 
-  keycloak:
+  plenarly-keycloak:
     image: quay.io/keycloak/keycloak:26.8.4
     restart: unless-stopped
     command: start --import-realm
@@ -117,6 +119,7 @@ services:
       retries: 60
     depends_on:
       postgres: { condition: service_healthy }
+    networks: [default, coolify]
 
   postgres:
     image: postgres:18-alpine
@@ -133,3 +136,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 3s
       retries: 30
+
+networks:
+  coolify:
+    external: true

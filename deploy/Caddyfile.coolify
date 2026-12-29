@@ -19,7 +19,7 @@
 	handle @signin {
 		# Keycloak lets browsers keep it for 30 days, under an address that a new version does not change
 		header /auth/resources/*/login/plenarly/css/plenarly.css >Cache-Control no-cache
-		reverse_proxy keycloak:8080
+		reverse_proxy plenarly-keycloak:8080
 	}
 	@internal path /auth /auth/* /q /q/*
 	handle @internal {
@@ -32,6 +32,6 @@
 			X-Frame-Options SAMEORIGIN
 			Referrer-Policy strict-origin-when-cross-origin
 		}
-		reverse_proxy app:8080
+		reverse_proxy plenarly-app:8080
 	}
 }
