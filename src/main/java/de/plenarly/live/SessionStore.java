@@ -289,8 +289,9 @@ public class SessionStore {
         if (slide == null || !slide.id().equals(m.slide())) {
             throw new Refused("moved-on");
         }
-        // Otherwise a vote could end up with whoever now stands in that place of the list. Only pages from before an update lack it.
-        if (m.asked() != null && m.asked() != slide.fingerprint()) {
+        // Otherwise a vote could end up with whoever now stands in that place of the list
+        require(m.asked() != null);
+        if (m.asked() != slide.fingerprint()) {
             throw new Refused("changed");
         }
         // One at a time per person: two devices with the same link could otherwise each leave an answer

@@ -133,7 +133,7 @@ export const en = {
     joinAt: 'Join at', code: 'Code', qr: 'QR code to join', seated: (n: number) => (n === 0 ? 'Nobody is here yet' : `${people(n)} here`),
     start: 'Start', previous: 'Previous slide', next: 'Next slide', lobby: 'Join page', reveal: 'Reveal results', conceal: 'Hide results', questions: 'Questions', fullscreen: 'Full screen',
     end: 'End session', sure: 'End this session?', sureText: 'Phones disconnect and the code stops working. The results are saved.', confirm: 'End session',
-    offline: 'No connection. Reconnecting…', noQuestions: 'No questions yet. People can ask on their phones.', closed: 'The audience can’t send questions at the moment.',
+    offline: 'No connection. Reconnecting…', noQuestions: 'No questions yet. People can ask on their phones.', refused: 'That didn’t work. Try again.', closed: 'The audience can’t send questions at the moment.',
     acceptQuestions: 'Accept new questions', answered: 'Mark as answered', reopen: 'Mark as open', hide: 'Hide', close: 'Close questions', done: 'Answered',
     keys: 'Keys: arrows to move, R reveal, Q questions, F full screen', gone: 'This session doesn’t exist, or it belongs to another account.', back: 'To your sessions',
   },

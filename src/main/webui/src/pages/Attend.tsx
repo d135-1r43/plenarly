@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { imageUrl, randomId, STEPS, type AudienceView, type Slide } from '../api';
 import { useLanguage } from '../i18n';
-import { useRoom } from '../room';
+import { useRoom, type FromAudience, type Send } from '../room';
 import { Logo } from '../ui/Desk';
 import { Ballot } from '../ui/Election';
 import { COLLECT, IdeaBallot } from '../ui/Ideas';
@@ -10,7 +10,7 @@ import { LegalLinks } from '../ui/LegalLinks';
 import { useShuffle } from '../ui/motion';
 import { useTyping } from '../ui/typing';
 
-type Send = (m: object) => boolean;
+type SendAnswer = Send<FromAudience>;
 
 /** The same number for the same browser and session, so that a reload neither loses nor doubles an answer. */
 function whoAmI(code: string) {
@@ -37,14 +37,9 @@ function ticketFor(code: string) {
 export default function Attend() {
   const { code = '' } = useParams();
   const { t: { attend: t, slide }, n } = useLanguage();
-  const hello = useMemo(() => ({ t: 'join', participant: whoAmI(code), ticket: ticketFor(code) }), [code]);
-  const { view, problem, dismiss, ended, online, send } = useRoom<AudienceView>(code, hello);
+  const hello = useMemo(() => ({ t: 'join' as const, participant: whoAmI(code), ticket: ticketFor(code) }), [code]);
+  const { view, problem, ended, online, send } = useRoom<AudienceView, FromAudience>(code, hello);
   const [tab, setTab] = useState<'slide' | 'questions'>('slide');
-  useEffect(() => {
-    if (!problem || problem.reason === 'invited-only') return;
-    const id = setTimeout(dismiss, 6000);
-    return () => clearTimeout(id);
-  }, [problem, dismiss]);
   // Another personal link opened in the same tab doesn't load the page again by itself
   useEffect(() => {
     const reload = () => { if (location.hash.length > 1) location.reload(); };
@@ -87,7 +82,7 @@ export default function Attend() {
         {problem && <p className="notice" role="alert">{t.problems[problem.reason] ?? t.problems.other}</p>}
         {view.turnout && <p className="turnoutline">{t.present(view.turnout.people, view.turnout.invited)}{view.slide && view.slide.kind !== 'CONTENT' && <strong>{slide.turnout(view.turnout.answered, view.turnout.invited)}</strong>}</p>}
         {tab === 'questions' ? <Ask view={view} send={send} />
-          : view.slide ? <Respond key={`${view.slide.id} ${view.asked} ${view.step}`} slide={view.slide} step={view.step} ideas={view.ideas ?? []} asked={view.asked} changed={changed} mine={view.mine!} closed={view.closed} send={send} />
+          : view.slide ? <Respond key={`${view.slide.id} ${view.asked} ${view.step}`} slide={view.slide} step={view.step} ideas={view.ideas ?? []} asked={view.asked!} changed={changed} mine={view.mine!} closed={view.closed} send={send} />
           : <div className="message"><h1>{t.waiting}</h1><p>{t.waitingText}</p></div>}
       </main>
       <LegalLinks />
@@ -101,7 +96,7 @@ export default function Attend() {
 
 type Mine = NonNullable<AudienceView['mine']>;
 
-function Respond({ slide, step, ideas, asked, changed, mine, closed, send }: { slide: Slide; step: number; ideas: NonNullable<AudienceView['ideas']>; asked: number | null; changed: boolean; mine: Mine; closed: boolean; send: Send }) {
+function Respond({ slide, step, ideas, asked, changed, mine, closed, send }: { slide: Slide; step: number; ideas: NonNullable<AudienceView['ideas']>; asked: number; changed: boolean; mine: Mine; closed: boolean; send: SendAnswer }) {
   const { t: { attend: t } } = useLanguage();
   return (
     <article className="respond">
@@ -122,7 +117,7 @@ function Respond({ slide, step, ideas, asked, changed, mine, closed, send }: { s
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function Pick({ slide, asked, mine, send }: { slide: Slide; asked: number | null; mine: number[]; send: Send }) {
+function Pick({ slide, asked, mine, send }: { slide: Slide; asked: number; mine: number[]; send: SendAnswer }) {
   const { t: { attend: t } } = useLanguage();
   const [picks, setPicks] = useState(mine);
   const confirmed = JSON.stringify(mine);
@@ -147,7 +142,7 @@ function Pick({ slide, asked, mine, send }: { slide: Slide; asked: number | null
   );
 }
 
-function Rate({ slide, asked, mine, send }: { slide: Slide; asked: number | null; mine: (number | null)[]; send: Send }) {
+function Rate({ slide, asked, mine, send }: { slide: Slide; asked: number; mine: (number | null)[]; send: SendAnswer }) {
   const { t: { attend: t } } = useLanguage();
   const [ratings, setRatings] = useState(mine);
   const confirmed = JSON.stringify(mine);
@@ -172,7 +167,7 @@ function Rate({ slide, asked, mine, send }: { slide: Slide; asked: number | null
   );
 }
 
-function Write({ slide, asked, mine, send, max }: { slide: Slide; asked: number | null; mine: string[]; send: Send; max: number }) {
+function Write({ slide, asked, mine, send, max }: { slide: Slide; asked: number; mine: string[]; send: SendAnswer; max: number }) {
   const { t: { attend: t } } = useLanguage();
   const word = slide.kind === 'WORDS';
   const [text, setText] = useState('');
@@ -208,7 +203,7 @@ const Received = ({ when }: { when: boolean }) => {
   return <p className="received" role="status">{when && <><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.5l3.5 3.5 7.5-8" pathLength={1} /></svg>{t.sent}</>}</p>;
 };
 
-function Ask({ view, send }: { view: AudienceView; send: Send }) {
+function Ask({ view, send }: { view: AudienceView; send: SendAnswer }) {
   const { t: { attend: t, slide }, n } = useLanguage();
   const list = useShuffle<HTMLUListElement>();
   const [text, setText] = useState('');

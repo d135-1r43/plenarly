@@ -13,7 +13,7 @@ export default function Decks() {
   const [doomed, setDoomed] = useState<DeckSummary | null>(null);
   const [opening, setOpening] = useState<DeckSummary | null>(null);
   const load = async () => setDecks(await api.decks());
-  useEffect(() => { attempt(t.failed.load, async () => { await load(); remember(true); }); }, []);
+  useEffect(() => { attempt(t.failed.load, async () => { setDecks(await api.decks()); remember(true); }); }, [attempt, t.failed.load]);
 
   const create = () => attempt(t.failed.create, async () => go(`/decks/${(await api.createDeck({ title: '', slides: [blankSlide('CHOICE')] })).id}`));
 

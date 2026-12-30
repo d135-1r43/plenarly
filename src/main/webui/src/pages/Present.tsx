@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { api, ApiError, signInAgain, spaced, type PresenterDesk, type PresenterView } from '../api';
 import { useLanguage } from '../i18n';
-import { useRoom } from '../room';
+import { useRoom, type FromPresenter, type Send } from '../room';
 import { Bots } from '../ui/Bots';
 import { Confirm } from '../ui/Desk';
 import { Hall } from '../ui/Hall';
@@ -25,16 +25,18 @@ export default function Present() {
       else setGone(true);
     });
   }, [id, go]);
-  const hello = useMemo(() => (desk ? { t: 'present', key: desk.presenterKey } : null), [desk]);
-  const { view, ended, online, send } = useRoom<PresenterView>(desk?.code, hello);
-  useEffect(() => { if (ended) go(`/sessions/${id}`, { replace: true }); }, [ended, id, go]);
+  const hello = useMemo(() => (desk ? { t: 'present' as const, key: desk.presenterKey } : null), [desk]);
+  const { view, problem, ended, online, send } = useRoom<PresenterView, FromPresenter>(desk?.code, hello);
+  // While this computer slept, the session may have ended without a word
+  const over = ended || problem?.reason === 'no-session' || problem?.reason === 'over';
+  useEffect(() => { if (over) go(`/sessions/${id}`, { replace: true }); }, [over, id, go]);
 
   if (gone) return <main className="stage lonely"><h1>{t.gone}</h1><Link className="btn call" to="/sessions">{t.back}</Link></main>;
   if (!desk || !view) return <main className="stage" />;
-  return <Stage desk={desk} view={view} online={online} send={send} />;
+  return <Stage desk={desk} view={view} online={online} refused={!!problem} send={send} />;
 }
 
-function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: PresenterView; online: boolean; send: (m: object) => boolean }) {
+function Stage({ desk, view, online, refused, send }: { desk: PresenterDesk; view: PresenterView; online: boolean; refused: boolean; send: Send<FromPresenter> }) {
   const { t: { present: t }, n } = useLanguage();
   const [asking, setAsking] = useState(false);
   const [ending, setEnding] = useState(false);
@@ -97,6 +99,7 @@ function Stage({ desk, view, online, send }: { desk: PresenterDesk; view: Presen
       </div>
 
       {!online && <p className="offline" role="alert">{t.offline}</p>}
+      {online && refused && <p className="offline" role="alert">{t.refused}</p>}
       <footer className="controls" title={t.keys}>
         <button type="button" className="btn quiet icon" disabled={index < 0} aria-label={index === 0 ? t.lobby : t.previous} title={index === 0 ? t.lobby : t.previous} onClick={() => turn(-1)}><Arrow back /></button>
         <span className="position">{index < 0 ? t.lobby : `${n(index + 1)} / ${n(total)}`}</span>
@@ -154,10 +157,10 @@ function InvitedLobby({ view, invited, onInvite }: { view: PresenterView; invite
   );
 }
 
-function Questions({ view, send, onClose }: { view: PresenterView; send: (m: object) => boolean; onClose: () => void }) {
+function Questions({ view, send, onClose }: { view: PresenterView; send: Send<FromPresenter>; onClose: () => void }) {
   const { t: { present: t, slide }, n } = useLanguage();
   const list = useShuffle<HTMLUListElement>();
-  const mark = (id: number, state: string) => send({ t: 'mark', id, state });
+  const mark = (id: number, state: 'OPEN' | 'ANSWERED' | 'HIDDEN') => send({ t: 'mark', id, state });
   return (
     <aside className="questions" aria-label={t.questions}>
       <div className="questionshead"><h2>{t.questions}</h2><button type="button" className="btn quiet" onClick={onClose}>{t.close}</button></div>

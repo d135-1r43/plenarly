@@ -132,7 +132,7 @@ export const de: Texts = {
     joinAt: 'Teilnehmen unter', code: 'Code', qr: 'QR-Code zum Teilnehmen', seated: (n) => (n === 0 ? 'Noch ist niemand da' : `${people(n)} im Saal`),
     start: 'Starten', previous: 'Vorherige Folie', next: 'Nächste Folie', lobby: 'Beitrittsseite', reveal: 'Ergebnisse zeigen', conceal: 'Ergebnisse verdecken', questions: 'Fragen', fullscreen: 'Vollbild',
     end: 'Sitzung beenden', sure: 'Diese Sitzung beenden?', sureText: 'Die Smartphones werden getrennt und der Code gilt nicht mehr. Die Ergebnisse sind gespeichert.', confirm: 'Sitzung beenden',
-    offline: 'Keine Verbindung. Es wird neu verbunden…', noQuestions: 'Noch keine Fragen. Das Publikum kann sie am Smartphone stellen.', closed: 'Das Publikum kann gerade keine Fragen einreichen.',
+    offline: 'Keine Verbindung. Es wird neu verbunden…', noQuestions: 'Noch keine Fragen. Das Publikum kann sie am Smartphone stellen.', refused: 'Das hat nicht geklappt. Versuchen Sie es noch einmal.', closed: 'Das Publikum kann gerade keine Fragen einreichen.',
     acceptQuestions: 'Neue Fragen annehmen', answered: 'Als beantwortet markieren', reopen: 'Als offen markieren', hide: 'Ausblenden', close: 'Fragen schließen', done: 'Beantwortet',
     keys: 'Tasten: Pfeile zum Blättern, R Ergebnisse, Q Fragen, F Vollbild', gone: 'Diese Sitzung gibt es nicht, oder sie gehört zu einem anderen Konto.', back: 'Zu Ihren Sitzungen',
   },
