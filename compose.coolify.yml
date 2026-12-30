@@ -31,7 +31,7 @@ services:
       plenarly-app: { condition: service_healthy }
 
   plenarly-app:
-    image: ghcr.io/d135-1r43/plenarly:sha-ba3e35dc772beb10bd12106d718e541591d42132
+    image: ghcr.io/d135-1r43/plenarly:sha-c1d1f87d28be20e25c967d9cfed85c7f1b9c5daf
     restart: unless-stopped
     environment:
       PLENARLY_PUBLIC_URL: https://plenarly.de
