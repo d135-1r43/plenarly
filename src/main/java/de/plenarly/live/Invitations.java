@@ -2,6 +2,7 @@ package de.plenarly.live;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 
 import org.jboss.logging.Logger;
 
@@ -20,6 +21,8 @@ public class Invitations {
     private static final Logger LOG = Logger.getLogger(Invitations.class);
     private static final int AT_ONCE = 2;
     private static final int TRIES = 3;
+    /** With the pauses in between, about a quarter of an hour. */
+    private static final int DATABASE_TRIES = 20;
 
     @Inject
     InvitationStore store;
@@ -49,14 +52,36 @@ public class Invitations {
     void send(Long session, Letter letter) {
         sender.execute(() -> {
             try {
-                for (Next mail = store.next(session); mail != null; mail = store.next(session)) {
-                    store.done(mail, deliver(mail, letter));
+                for (Next mail = insist(() -> store.next(session)); mail != null; mail = insist(() -> store.next(session))) {
+                    Next done = mail;
+                    boolean sent = deliver(mail, letter);
+                    insist(() -> {
+                        store.done(done, sent);
+                        return null;
+                    });
                     rooms.touch(session);
                 }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             } catch (RuntimeException e) {
                 LOG.errorf(e, "Could not send the invitations of session %d", session);
             }
         });
+    }
+
+    /** The database may be away for some minutes. Nobody else would go on with the remaining addresses. */
+    private static <T> T insist(Supplier<T> work) throws InterruptedException {
+        for (int attempt = 1;; attempt++) {
+            try {
+                return work.get();
+            } catch (RuntimeException e) {
+                if (attempt == DATABASE_TRIES) {
+                    throw e;
+                }
+                LOG.warnf("Invitations are waiting for the database, attempt %d of %d: %s", attempt, DATABASE_TRIES, e.getClass().getSimpleName());
+                Thread.sleep(Math.min(60_000, 500L << attempt));
+            }
+        }
     }
 
     private static boolean deliver(Next mail, Letter letter) {

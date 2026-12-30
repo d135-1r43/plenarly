@@ -22,6 +22,7 @@ import io.quarkus.mailer.Mail;
 import io.quarkus.mailer.MockMailbox;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
@@ -172,5 +173,44 @@ class InvitationTest {
         open("a@example.org", "b@example.org");
         as("alice").get("/api/sessions/invitations").then().body("left", is(18));
         as("bob").get("/api/sessions/invitations").then().body("left", is(20));
+    }
+
+    /** Two senders at the same time, with a commit that takes long enough for the second to read what the first is changing. */
+    @Test
+    void nobodyGetsTwoLinks() throws Exception {
+        sql("create function slow() returns trigger language plpgsql as 'begin perform pg_sleep(0.2); return null; end'");
+        sql("create constraint trigger slow after update on invitation deferrable initially deferred for each row execute function slow()");
+        try {
+            JsonObject session = open("ada@example.org", "bo@example.org", "cy@example.org");
+            as("alice").post("/api/sessions/" + session.getLong("id") + "/invitations/retry").then().statusCode(204);
+            presenter(session).await(m -> m.getJsonObject("mails").getLong("pending") == 0);
+            for (String email : List.of("ada@example.org", "bo@example.org", "cy@example.org")) {
+                mailTo(email);
+            }
+            assertEquals(3, count("select count(*) from ticket where session_id = ?1", session.getLong("id")));
+        } finally {
+            sql("drop trigger slow on invitation");
+            sql("drop function slow()");
+        }
+    }
+
+    @Test
+    void mailsGoOutAfterTheDatabaseWasAway() throws Exception {
+        sql("create function broken() returns trigger language plpgsql as 'begin raise exception ''away''; end'");
+        sql("create trigger broken before insert on ticket for each row execute function broken()");
+        try {
+            open("ada@example.org", "bo@example.org");
+            Thread.sleep(500);
+            assertEquals(0, mailbox.getTotalMessagesSent());
+        } finally {
+            sql("drop trigger broken on ticket");
+            sql("drop function broken()");
+        }
+        mailTo("ada@example.org");
+        mailTo("bo@example.org");
+    }
+
+    private void sql(String statement) {
+        QuarkusTransaction.requiringNew().run(() -> em.createNativeQuery(statement).executeUpdate());
     }
 }

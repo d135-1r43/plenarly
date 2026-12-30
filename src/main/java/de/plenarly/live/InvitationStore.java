@@ -13,6 +13,7 @@ import de.plenarly.live.Invitation.State;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.core.Response.Status;
@@ -32,12 +33,13 @@ public class InvitationStore {
     }
 
     /** A mail to send now. Only here do an address and its key ever meet. */
-    record Next(Long invitation, String email, String title, String code, Ticket ticket) {
+    record Next(Long session, Long invitation, String email, String title, String code, Ticket ticket) {
     }
 
     /** Adds the addresses that aren't invited yet and returns how many those are. */
     @Transactional
     int add(Long session, String owner, List<String> emails) {
+        requireRunning(session);
         Set<String> known = new HashSet<>();
         Invitation.<Invitation> list("sessionId", session).forEach(i -> known.add(i.email));
         List<String> fresh = emails.stream().map(e -> e.toLowerCase(Locale.ROOT)).filter(known::add).toList();
@@ -56,8 +58,17 @@ public class InvitationStore {
 
     @Transactional
     int retry(Long session, String owner) {
+        requireRunning(session);
         charge(owner, (int) Invitation.count("sessionId = ?1 and state = ?2", session, State.FAILED));
         return Invitation.update("state = ?1 where sessionId = ?2 and state = ?3", State.PENDING, session, State.FAILED);
+    }
+
+    /** The session can't end before this is done: afterwards nobody would delete the addresses. */
+    private static void requireRunning(Long session) {
+        LiveSession s = LiveSession.findById(session, LockModeType.PESSIMISTIC_WRITE);
+        if (s == null || s.endedAt != null) {
+            throw new ClientErrorException("This session is over", Status.CONFLICT);
+        }
     }
 
     int left(String owner) {
@@ -80,24 +91,41 @@ public class InvitationStore {
         }
     }
 
+    /** For mails that never went out. */
+    private void refund(Long session, int mails) {
+        em.createNativeQuery("""
+                update invitation_quota set mails = greatest(0, mails - :n)
+                where owner = (select owner from live_session where id = :session) and day = :day""")
+                .setParameter("n", mails).setParameter("session", session).setParameter("day", today()).executeUpdate();
+    }
+
     private static LocalDate today() {
         return LocalDate.now(ZoneOffset.UTC);
     }
 
-    /** Takes the next address and creates its ticket. Null when there is nothing left to send or the session is over. */
+    /**
+     * Takes the next address and creates its ticket. Null when there is nothing left to send or the session is over. Several can ask at
+     * once: an address that somebody else is just taking is skipped, because two tickets for one person would be two votes.
+     */
     @Transactional
-    synchronized Next next(Long session) {
-        LiveSession s = LiveSession.findById(session);
-        Invitation i = s == null || s.endedAt != null ? null
-                : Invitation.<Invitation> find("sessionId = ?1 and state = ?2 order by id", session, State.PENDING).firstResult();
-        if (i == null) {
+    Next next(Long session) {
+        // Ending the session waits for this, and then deletes the ticket too
+        LiveSession s = LiveSession.findById(session, LockModeType.PESSIMISTIC_READ);
+        if (s == null || s.endedAt != null) {
             return null;
         }
+        List<?> free = em.createNativeQuery("""
+                select id from invitation where session_id = :session and state = 'PENDING'
+                order by id limit 1 for update skip locked""").setParameter("session", session).getResultList();
+        if (free.isEmpty()) {
+            return null;
+        }
+        Invitation i = Invitation.findById(((Number) free.getFirst()).longValue());
         i.state = State.SENDING;
         Ticket ticket = Ticket.create();
         em.createNativeQuery("insert into ticket (hash, session_id) values (:hash, :session)").setParameter("hash", ticket.hash())
                 .setParameter("session", session).executeUpdate();
-        return new Next(i.id, i.email, s.title, s.code, ticket);
+        return new Next(session, i.id, i.email, s.title, s.code, ticket);
     }
 
     /** A link that never went out stops working, so that a second try doesn't make a second vote. */
@@ -106,6 +134,7 @@ public class InvitationStore {
         Invitation.update("state = ?1 where id = ?2", sent ? State.SENT : State.FAILED, mail.invitation());
         if (!sent) {
             em.createNativeQuery("delete from ticket where hash = :hash").setParameter("hash", mail.ticket().hash()).executeUpdate();
+            refund(mail.session(), 1);
         }
     }
 
@@ -140,6 +169,11 @@ public class InvitationStore {
     @Transactional
     void recover() {
         Invitation.update("state = ?1 where state = ?2", State.SENT, State.SENDING);
+        // Trying them again is charged again
+        @SuppressWarnings("unchecked")
+        List<Object[]> untouched = em.createNativeQuery("select session_id, count(*) from invitation where state = 'PENDING' group by session_id")
+                .getResultList();
+        untouched.forEach(u -> refund(((Number) u[0]).longValue(), ((Number) u[1]).intValue()));
         Invitation.update("state = ?1 where state = ?2", State.FAILED, State.PENDING);
         em.createNativeQuery("delete from invitation_quota where day < :day").setParameter("day", today()).executeUpdate();
     }
