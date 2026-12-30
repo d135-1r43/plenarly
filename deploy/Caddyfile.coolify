@@ -15,6 +15,7 @@
 	redir @www {$PUBLIC_URL}{uri} permanent
 
 	# Only the sign-in pages are public. Keycloak's admin console and admin API are not, see README.md.
+	# The realm "master" has to be: the admin console sends its administrators to the public address to sign in.
 	@signin path /auth/realms/* /auth/resources/*
 	handle @signin {
 		# Keycloak lets browsers keep it for 30 days, under an address that a new version does not change
@@ -31,6 +32,8 @@
 			X-Content-Type-Options nosniff
 			X-Frame-Options SAMEORIGIN
 			Referrer-Policy strict-origin-when-cross-origin
+			# Browsers ignore it without HTTPS
+			Strict-Transport-Security max-age=31536000
 		}
 		reverse_proxy plenarly-app:8080
 	}
