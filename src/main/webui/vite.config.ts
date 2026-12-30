@@ -5,5 +5,6 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [react()],
   server: { port: 5174, strictPort: true },
-  test: { environment: 'happy-dom' },
+  // Quinoa builds with NODE_ENV=production, and that React has no tools for tests
+  test: { environment: 'happy-dom', env: { NODE_ENV: 'test' } },
 });
