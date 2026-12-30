@@ -13,12 +13,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.test.common.http.TestHTTPResource;
+import io.quarkus.hibernate.orm.panache.Panache;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
@@ -206,17 +209,43 @@ class SessionFlowTest {
     @Test
     void onlyTheTopQuestionsAreShown() throws Exception {
         JsonObject session = Api.open("alice", deck("Q&A", slide("a", "CONTENT", "Hello")));
+        List<LiveClient> crowd = new ArrayList<>();
         for (int i = 0; i < 30; i++) {
-            LiveClient crowd = participant(session.getString("code"));
+            LiveClient one = participant(session.getString("code"));
+            crowd.add(one);
             for (int j = 0; j < 10; j++) {
-                crowd.send(msg("ask").put("text", "Question " + i + "." + j));
+                one.send(msg("ask").put("text", "Question " + i + "." + j));
             }
-            crowd.await(m -> m.getJsonArray("questions").stream().filter(q -> ((JsonObject) q).getBoolean("mine")).count() == 10);
-            crowd.socket.closeAndAwait();
+        }
+        for (LiveClient one : crowd) {
+            one.await(m -> m.getJsonArray("questions").stream().filter(q -> ((JsonObject) q).getBoolean("mine")).count() == 10);
+            one.socket.closeAndAwait();
         }
         LiveClient late = participant(session.getString("code"));
         assertEquals(100, late.await(m -> "audience".equals(m.getString("t"))).getJsonArray("questions").size());
         late.send(msg("ask").put("text", "One more?"));
         late.refused("many-questions");
+    }
+
+    @Test
+    void screensCatchUpAfterTheDatabaseWasAway() throws Exception {
+        JsonObject session = Api.open("alice", deck("Mine", slide("a", "CONTENT", "Hello")));
+        LiveClient stage = presenter(session);
+        LiveClient phone = participant(session.getString("code"));
+        stage.await(m -> m.getInteger("people") == 1);
+        phone.await(m -> "audience".equals(m.getString("t")));
+        sql("alter table question_vote rename to question_vote_away");
+        try {
+            stage.send(msg("go").put("index", 0));
+            Thread.sleep(500);
+        } finally {
+            sql("alter table question_vote_away rename to question_vote");
+        }
+        phone.on("a");
+        stage.on("a");
+    }
+
+    private static void sql(String statement) {
+        QuarkusTransaction.requiringNew().run(() -> Panache.getEntityManager().createNativeQuery(statement).executeUpdate());
     }
 }

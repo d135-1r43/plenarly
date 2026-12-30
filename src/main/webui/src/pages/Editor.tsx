@@ -9,6 +9,8 @@ import { VoteForm } from '../ui/Ideas';
 import { LiveBar, Locked, useLive } from '../ui/Live';
 import { Saver, type Status } from '../ui/saver';
 import { EMPTY, SlideView } from '../ui/SlideView';
+import { shrink } from '../ui/shrink';
+import { useTitle } from '../ui/title';
 
 interface Content { title: string; slides: Slide[] }
 /** As many as the server takes. */
@@ -102,6 +104,7 @@ export default function Editor() {
   const { t: { editor: t, decks, kinds } } = useLanguage();
   const { content, status, saved, trouble, again, change, flush, dirty } = useDeck(id);
   const { problem, attempt } = useAttempt();
+  useTitle(content && (content.title || decks.untitled));
   const [chosen, setChosen] = useState<string | null>(null);
   const [removed, setRemoved] = useState<{ slide: Slide; at: number } | null>(null);
   const [opening, setOpening] = useState(false);
@@ -284,10 +287,11 @@ function Form({ slide, update, voteAbove }: { slide: Slide; update: (patch: Part
 function Picture({ slide, update }: { slide: Slide; update: (patch: Partial<Slide>) => void }) {
   const { t: { editor: t } } = useLanguage();
   const [state, setState] = useState<'idle' | 'busy' | string>('idle');
-  async function choose(file: File | undefined) {
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) return setState(t.tooBig);
+  async function choose(original: File | undefined) {
+    if (!original) return;
     setState('busy');
+    const file = await shrink(original);
+    if (file.size > 5 * 1024 * 1024) return setState(t.tooBig);
     try {
       const { id } = await api.upload(file);
       update({ image: id });

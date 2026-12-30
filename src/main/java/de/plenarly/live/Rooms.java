@@ -47,6 +47,7 @@ public class Rooms {
     private static final int BUNDLE_MS = 150;
     /** Browsers repeat that somebody is typing more often than this. Whoever goes silent, because their phone sleeps, stops counting. */
     private static final int TYPING_SECONDS = 12;
+    private static final int RETRY_MS = 2000;
     private static final int MAX_MESSAGES = 60;
     /** Those with the most votes. People also see all of their own. */
     private static final int QUESTIONS_SHOWN = 100;
@@ -352,6 +353,16 @@ public class Rooms {
         }
     }
 
+    /** What is the same for everybody in the room, or found faster when it is prepared once: this runs for every phone. */
+    private record Shared(Map<String, List<Answer>> answers, List<Results.Entry> ideas, List<Asked> questions, Turnout turnout) {
+        static Shared of(Snapshot now, Turnout turnout) {
+            LiveSession s = now.session();
+            Slide slide = s.slide();
+            return new Shared(now.answers().stream().collect(Collectors.groupingBy(a -> a.participant)),
+                    slide == null || s.step(slide) == LiveSession.COLLECT ? null : Results.ideas(now.answers()), visible(now), turnout);
+        }
+    }
+
     private void refresh(Long session, Room room) {
         synchronized (room) {
             // First, so that a change during the refresh starts another one
@@ -370,11 +381,14 @@ public class Rooms {
                 int people = here.size();
                 PresenterView presenter = presenterView(now, here, room.typing.values());
                 Turnout turnout = presenter.invited() == null ? null : new Turnout(presenter.invited(), people, presenter.answered());
+                Shared shared = Shared.of(now, turnout);
                 for (Client c : all) {
-                    send(c, c.participant == null ? presenter : audienceView(now, c.participant, turnout));
+                    send(c, c.participant == null ? presenter : audienceView(now, c.participant, shared));
                 }
             } catch (RuntimeException e) {
                 LOG.errorf(e, "Could not refresh session %d", session);
+                // Or the screens would show the old state until the next change
+                timer.schedule(() -> touch(session), RETRY_MS, TimeUnit.MILLISECONDS);
             }
         }
     }
@@ -389,21 +403,19 @@ public class Rooms {
         int writing = slide == null || !takesText(slide, s.step(slide)) ? 0 : (int) typing.stream().filter(t -> t.slide.equals(slide.id())).count();
         return new PresenterView("presenter", s.title, s.code, s.slideIndex, s.slides.size(), slide, slide == null ? 0 : s.step(slide), visible,
                 results == null ? 0 : results.people(), s.invited == null ? able.size() : s.invited, writing,
-                visible ? results : null, here.size(), s.invited, now.mails(), s.qaOpen, questions(now, null));
+                visible ? results : null, here.size(), s.invited, now.mails(), s.qaOpen, questions(visible(now), null));
     }
 
-    private static AudienceView audienceView(Snapshot now, String participant, Turnout turnout) {
+    private static AudienceView audienceView(Snapshot now, String participant, Shared shared) {
         LiveSession s = now.session();
         Slide slide = s.slide();
         int step = slide == null ? LiveSession.COLLECT : s.step(slide);
-        List<Results.Entry> ideas = step == LiveSession.COLLECT ? null : Results.ideas(now.answers());
-        return new AudienceView("audience", s.title, s.slideIndex, s.slides.size(), slide, step, ideas,
-                slide == null ? null : slide.fingerprint(), slide != null && s.closed(slide), slide == null ? null : mine(now, slide, participant, ideas),
-                turnout, s.qaOpen, questions(now, participant));
+        return new AudienceView("audience", s.title, s.slideIndex, s.slides.size(), slide, step, shared.ideas(),
+                slide == null ? null : slide.fingerprint(), slide != null && s.closed(slide), slide == null ? null : mine(slide, shared.answers().getOrDefault(participant, List.of()), shared.ideas()),
+                shared.turnout(), s.qaOpen, questions(shared.questions(), participant));
     }
 
-    private static Mine mine(Snapshot now, Slide slide, String participant, List<Results.Entry> ideas) {
-        List<Answer> own = now.answers().stream().filter(a -> a.participant.equals(participant)).toList();
+    private static Mine mine(Slide slide, List<Answer> own, List<Results.Entry> ideas) {
         List<Integer> ratings = new ArrayList<>();
         if (slide.kind() == Slide.Kind.SCALE) {
             for (int i = 0; i < slide.options().size(); i++) {
@@ -432,8 +444,11 @@ public class Rooms {
                 .map(i -> votes.stream().filter(a -> i.id().equals(a.idea)).map(a -> a.amount).findFirst().orElse(0)).toList();
     }
 
-    private static List<Asking> questions(Snapshot now, String participant) {
-        List<Asked> visible = now.questions().stream().filter(a -> a.question().state != Question.State.HIDDEN).toList();
+    private static List<Asked> visible(Snapshot now) {
+        return now.questions().stream().filter(a -> a.question().state != Question.State.HIDDEN).toList();
+    }
+
+    private static List<Asking> questions(List<Asked> visible, String participant) {
         return IntStream.range(0, visible.size())
                 .filter(i -> i < QUESTIONS_SHOWN || visible.get(i).question().participant.equals(participant)).mapToObj(visible::get)
                 .map(a -> new Asking(a.question().id, a.question().text, a.voters().size(), a.question().state == Question.State.ANSWERED,

@@ -7,6 +7,7 @@ import { Hall } from '../ui/Hall';
 import { LegalLinks } from '../ui/LegalLinks';
 import { useRolling } from '../ui/motion';
 import { EMPTY, SlideView } from '../ui/SlideView';
+import { useTitle } from '../ui/title';
 
 /** Votes of the example audience in the hero. */
 const VOTES = [21, 33, 18];
@@ -14,6 +15,7 @@ const SEATS = 90;
 
 export default function Home() {
   const { t: { home: t, nav, kinds }, t: all, n } = useLanguage();
+  useTitle();
   const [kind, setKind] = useState<Kind>('CHOICE');
   const start = wasSignedIn()
     ? <Link className="btn call big" to="/decks">{t.open}</Link>

@@ -97,3 +97,23 @@ test('looking at the questions keeps what somebody has written', () => {
   fireEvent.click(toQuestions);
   expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('Half a question');
 });
+
+test('a new slide is announced, and the focus goes to its heading', () => {
+  line().says(view());
+  const status = screen.getAllByRole('status')[0];
+  expect(document.title).toBe('All-hands · Plenarly');
+  option('Lake').focus();
+  line().says(view({ index: 1, asked: 8, slide: { ...slide, id: 'next', title: 'When?' } }));
+  expect(screen.getAllByRole('status')[0]).toBe(status);
+  expect(status.textContent).toContain('2: When?');
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'When?' }));
+});
+
+test('a new slide does not take the focus from the questions', () => {
+  line().says(view());
+  fireEvent.click(screen.getAllByRole('button').filter((b) => b.closest('nav'))[1]);
+  const box = screen.getByRole('textbox');
+  box.focus();
+  line().says(view({ index: 1, asked: 8, slide: { ...slide, id: 'next', title: 'When?' } }));
+  expect(document.activeElement).toBe(box);
+});

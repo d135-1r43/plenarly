@@ -5,12 +5,14 @@ import { useLanguage } from '../i18n';
 import { Logo } from '../ui/Desk';
 import { ContactForm } from '../ui/ContactForm';
 import { LegalLinks } from '../ui/LegalLinks';
+import { useTitle } from '../ui/title';
 
 /** Change it together with the text of the privacy policy. */
 const AS_OF = '2026-12-30';
 
 function Paper({ title, children }: { title: string; children: (operator: Operator) => ReactNode }) {
   const { t: { legal: t, retry } } = useLanguage();
+  useTitle(title);
   const [operator, setOperator] = useState<Operator | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => { api.operator().then(setOperator, () => setFailed(true)); }, []);

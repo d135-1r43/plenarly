@@ -85,6 +85,8 @@ Quarkus serves the API, the WebSocket and the React app (through Quinoa) from on
   is another hash of the key: it can't be traced back without the link. Addresses and tickets are deleted when the session ends;
   the number of invited people stays. The CSV has no person and no time, and only exists after the end, because comparing two of them would give both away. Limits: whoever delivers the mails sees the links, a
   forwarded link is a forwarded vote, a lost link can't be replaced, and in very small groups answers can be guessed.
+- **Images:** the browser shrinks JPEG and PNG files over 400 kB to at most 1920 pixels before the upload, because every phone
+  loads them at the same moment.
 - **Limits against abuse:** 300 wrong codes per IP address in ten minutes (`plenarly.wrong-codes`), 5000 browsers per session
   (`plenarly.max-people`), 300 open questions per session, of which the 100 with the most votes are shown, 500 presentations and
   200 MB of images per account (`plenarly.images.per-account`). There is no limit on connections per IP address, because a

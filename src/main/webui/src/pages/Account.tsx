@@ -3,9 +3,11 @@ import { api, passwordUrl, type Me } from '../api';
 import { useLanguage } from '../i18n';
 import { Avatar, Desk, Problem, useAttempt } from '../ui/Desk';
 import { LanguageSelect } from '../ui/LanguageSelect';
+import { useTitle } from '../ui/title';
 
 export default function Account() {
   const { t: { account: t, language } } = useLanguage();
+  useTitle(t.title);
   const { problem, attempt } = useAttempt();
   const [me, setMe] = useState<Me | null>(null);
   useEffect(() => { attempt(t.failed, async () => setMe(await api.me())); }, [attempt, t.failed]);
