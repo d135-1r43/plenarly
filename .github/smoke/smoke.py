@@ -11,6 +11,7 @@ import urllib.parse
 import urllib.request
 
 BASE = "http://localhost:8088"
+ADMIN = "http://localhost:8190/auth/admin/master/console/"
 MAILS = "http://localhost:8025/api/v1/"
 DECK = {"title": "Smoke", "slides": [{"id": "a", "kind": "CHOICE", "title": "1+1?", "text": None, "image": None, "options": ["2", "3"],
                                       "multiple": False, "hideResults": False, "low": None, "high": None}]}
@@ -85,6 +86,7 @@ check("the frontend is served", "<title>Plenarly</title>" in visitor.open("/")[1
 check("visitors have no presentations", visitor.api("GET", "/decks")[0], 499)
 for private in ("/auth/admin/", "/auth/admin/realms", "/auth/metrics", "/q/health"):
     check(f"{private} is not public", visitor.open(private)[0], 404)
+check("the admin console opens on the server itself", visitor.open(ADMIN)[0], 200)
 
 alice.register()
 bob.register()
