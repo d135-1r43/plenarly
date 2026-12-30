@@ -91,6 +91,11 @@ public class LiveSession extends PanacheEntity {
         return !slide.hideResults() || ids(revealed).contains(slide.id()) || step(slide) != COLLECT;
     }
 
+    /** Whether the owner may see this answer yet: neither hidden results nor how a vote is going, until the session is over. */
+    boolean known(Slide slide, Answer answer) {
+        return endedAt != null || resultsVisible(slide) && (answer.text != null || slide.kind() != Slide.Kind.IDEAS || step(slide) == RANKING);
+    }
+
     /** Nobody votes knowing the result: once it is shown, an election with hidden results takes no more ballots. */
     boolean closed(Slide slide) {
         return slide.kind() == Slide.Kind.ELECTION && slide.hideResults() && resultsVisible(slide) || step(slide) == RANKING;

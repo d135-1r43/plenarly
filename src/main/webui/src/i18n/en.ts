@@ -161,7 +161,7 @@ export const en = {
     results: 'Results', resume: 'Continue presenting', remove: 'Delete', sure: (title: string) => `Delete “${title}”?`, sureText: 'All answers, questions and votes of this session will be deleted for good.',
     failed: { load: 'Your sessions could not be loaded.', remove: 'The session could not be deleted.' },
   },
-  report: { turnout: (n: number, of: number) => `${n} of ${of} invited people took part`, csv: 'Download CSV', questions: 'Audience questions', noQuestions: 'Nobody asked a question.', answered: 'Answered', hidden: 'Hidden', slide: (n: number) => `Slide ${n}`, tookPart: (n: number) => `${people(n)} took part`, gone: 'These results don’t exist, or they belong to another account.' },
+  report: { turnout: (n: number, of: number) => `${n} of ${of} invited people took part`, csv: 'Download CSV', soFar: 'The session is still running. Hidden results and open votes are missing here and in the CSV until they are shown or the session ends.', soFarInvited: 'The session is still running. Hidden results and open votes are missing here until they are shown or the session ends. To keep answers anonymous, the CSV is only available after the end.', questions: 'Audience questions', noQuestions: 'Nobody asked a question.', answered: 'Answered', hidden: 'Hidden', slide: (n: number) => `Slide ${n}`, tookPart: (n: number) => `${people(n)} took part`, gone: 'These results don’t exist, or they belong to another account.' },
 };
 
 export type Texts = typeof en;

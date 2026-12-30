@@ -74,14 +74,15 @@ Quarkus serves the API, the WebSocket and the React app (through Quinoa) from on
 - **Everything is in Postgres,** including the current slide and every answer. After a restart browsers reconnect and carry on.
 - **`Rooms` knows who is connected.** Any change marks a session as dirty; 150 ms later everybody gets a fresh view, so
   hundreds of simultaneous answers become a few updates. Connections are only known to one process: run a single instance.
-- **Hidden results never leave the server** until they are revealed.
+- **Hidden results never leave the server** until they are revealed or the session ends. That includes the results page and the CSV
+  of a running session, which don't say how an open vote on ideas is going either.
 - **Presenters** are Keycloak users. The browser only holds an encrypted, http-only cookie.
 - **Participants** are a random id that their browser makes up per session. Clearing the browser's data makes a new person, so
   this is no substitute for a formal or binding vote.
 - **Invited participants** are identified by the key in their personal link. The key follows the `#`, so no server logs it, and
   the database only has a hash of it (`ticket`) that is not connected to the address (`invitation`). The random id at the answers
   is another hash of the key: it can't be traced back without the link. Addresses and tickets are deleted when the session ends;
-  the number of invited people stays. The CSV then has no person and no time. Limits: whoever delivers the mails sees the links, a
+  the number of invited people stays. The CSV has no person and no time, and only exists after the end, because comparing two of them would give both away. Limits: whoever delivers the mails sees the links, a
   forwarded link is a forwarded vote, a lost link can't be replaced, and in very small groups answers can be guessed.
 - **Sessions** end when the presenter ends them, or by themselves after seven days.
 

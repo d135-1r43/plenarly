@@ -131,14 +131,16 @@ class InvitationTest {
             assertFalse(List.of(ada, bo).contains(hash.toString()));
         }
 
-        String csv = as("alice").get("/api/sessions/" + id + "/results.csv?lang=en").then().statusCode(200).extract().asString();
-        assertTrue(csv.contains("\"Agree?\",\"Poll\",\"\",\"Yes\",\"\",\"\",\"\""), csv);
+        // Comparing two exports would tell who voted when
+        as("alice").get("/api/sessions/" + id + "/results.csv?lang=en").then().statusCode(409);
 
         stage.send(new JsonObject().put("t", "end"));
         phone.await(m -> "ended".equals(m.getString("t")));
         assertEquals(0, count("select count(*) from invitation where session_id = ?1", id), "the addresses are gone");
         assertEquals(0, count("select count(*) from ticket where session_id = ?1", id));
         as("alice").get("/api/sessions/" + id + "/results").then().body("invited", is(2)).body("people", is(2));
+        String csv = as("alice").get("/api/sessions/" + id + "/results.csv?lang=en").then().statusCode(200).extract().asString();
+        assertTrue(csv.contains("\"Agree?\",\"Poll\",\"\",\"Yes\",\"\",\"\",\"\""), csv);
     }
 
     @Test
