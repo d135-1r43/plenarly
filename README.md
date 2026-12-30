@@ -85,6 +85,10 @@ Quarkus serves the API, the WebSocket and the React app (through Quinoa) from on
   is another hash of the key: it can't be traced back without the link. Addresses and tickets are deleted when the session ends;
   the number of invited people stays. The CSV has no person and no time, and only exists after the end, because comparing two of them would give both away. Limits: whoever delivers the mails sees the links, a
   forwarded link is a forwarded vote, a lost link can't be replaced, and in very small groups answers can be guessed.
+- **Limits against abuse:** 300 wrong codes per IP address in ten minutes (`plenarly.wrong-codes`), 5000 browsers per session
+  (`plenarly.max-people`), 300 open questions per session, of which the 100 with the most votes are shown, 500 presentations and
+  200 MB of images per account (`plenarly.images.per-account`). There is no limit on connections per IP address, because a
+  whole audience often shares one.
 - **Sessions** end when the presenter ends them, or by themselves after seven days.
 
 | Address | For |
@@ -118,7 +122,7 @@ That starts Caddy (automatic HTTPS), the app, Keycloak and Postgres. Only Caddy 
   `PLENARLY_VERSION=local`, `PUBLIC_URL=http://localhost:8088` and `HTTP_PORT=8088`.
 - **Mail:** without it, anyone can register with an address that isn't theirs, and nobody can reset a password. For a
   public site set `MAIL_ENABLED=true` and the `SMTP_*` values before the first start.
-  Invitations need it too; an account can send 500 a day (`INVITATIONS_PER_DAY`). Check your mail
+  Invitations need it too; an account can send 500 a day (`INVITATIONS_PER_DAY`), all accounts together 2000 (`INVITATIONS_PER_DAY_TOTAL`). Check your mail
   provider's own limits.
   The mails' look is in `keycloak/themes/plenarly/email` and, for the contact form, `src/main/resources/templates`.
 - **Legal notice and privacy policy:** `/impressum` and `/datenschutz` show the `LEGAL_*` values from `.env`. The privacy policy

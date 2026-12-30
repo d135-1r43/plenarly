@@ -1,6 +1,8 @@
-{title}
+{#if german}Einladung zu einer Abstimmung{#else}Invitation to a vote{/if}
 
 {#if german}{host} lädt Sie ein, an dieser Sitzung teilzunehmen:{#else}{host} invites you to take part in this session:{/if}
+
+{#if german}Titel{#else}Title{/if}: {title}
 
 {link}
 
@@ -9,6 +11,8 @@
 Dieser Link ist nur für Sie. Er zählt als eine Person, auch auf mehreren Geräten. Leiten Sie ihn nicht weiter. Er gilt, bis die Sitzung endet.{#else}Your answers are anonymous. Plenarly does not store which address they come from.
 
 This link is only for you. It counts as one person, even on several devices. Do not forward it. It works until the session ends.{/if}
+
+{#if german}Titel und Name hat die einladende Person gewählt, nicht Plenarly.{#else}The title and the name were chosen by the person who invites you, not by Plenarly.{/if}
 
 --
 Plenarly

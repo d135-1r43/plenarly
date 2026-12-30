@@ -30,6 +30,9 @@ public class ContactResource {
     @Inject
     LegalConfig config;
 
+    @Inject
+    ContactLimit everybody;
+
     /** The mail, see templates/ContactResource. {@code site} is where the app runs, without a slash at the end. */
     record contact(String email, List<String> lines, String site) implements MailTemplateInstance {
     }
@@ -44,7 +47,6 @@ public class ContactResource {
     @POST
     @ResponseStatus(204)
     @RateLimited(bucket = "contact", identityResolver = IpResolver.class)
-    @RateLimited(bucket = "contact-all")
     public void send(@NotNull @Valid Message message, UriInfo uri) {
         if (!config.formAvailable()) {
             throw new NotFoundException();
@@ -52,6 +54,7 @@ public class ContactResource {
         if (message.website() != null && !message.website().isBlank()) {
             return;
         }
+        everybody.count();
         try {
             String site = uri.getBaseUri().resolve("/").toString().replaceFirst("/$", "");
             new contact(message.email(), message.text().strip().lines().toList(), site)

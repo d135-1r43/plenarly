@@ -16,7 +16,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import de.plenarly.deck.Slide;
@@ -46,6 +48,8 @@ public class Rooms {
     /** Browsers repeat that somebody is typing more often than this. Whoever goes silent, because their phone sleeps, stops counting. */
     private static final int TYPING_SECONDS = 12;
     private static final int MAX_MESSAGES = 60;
+    /** Those with the most votes. People also see all of their own. */
+    private static final int QUESTIONS_SHOWN = 100;
     private static final long WINDOW_NANOS = TimeUnit.SECONDS.toNanos(10);
 
     @Inject
@@ -53,6 +57,13 @@ public class Rooms {
 
     @Inject
     InvitationStore invitations;
+
+    @Inject
+    Guesses guesses;
+
+    /** How many browsers can take part in one session at the same time. */
+    @ConfigProperty(name = "plenarly.max-people", defaultValue = "5000")
+    int maxPeople;
 
     /** Only there in development and tests. */
     @Inject
@@ -170,13 +181,26 @@ public class Rooms {
     }
 
     private void enter(WebSocketConnection connection, String code, ClientMessage m) {
+        // One person per connection, or a single one could act as a whole audience
+        if (clients.containsKey(connection.id())) {
+            throw new Refused("bad-message");
+        }
+        String ip = connection.userData().get(Origin.IP);
+        if (guesses.tooMany(ip)) {
+            throw new Refused("wrong-codes");
+        }
         LiveSession session = store.running(code);
         if (session == null) {
+            guesses.wrong(ip);
             throw new Refused("no-session");
         }
         boolean presenter = "present".equals(m.t());
         if (presenter && !same(session.presenterKey, m.key())) {
             throw new Refused("not-presenter");
+        }
+        Room full = rooms.get(session.id);
+        if (!presenter && full != null && full.clients.size() >= maxPeople) {
+            throw new Refused("full");
         }
         Client client = new Client(connection, session.id, presenter ? null : participant(session, m));
         clients.put(connection.id(), client);
@@ -321,6 +345,7 @@ public class Rooms {
 
     private void endForgotten() {
         try {
+            guesses.forget();
             store.endForgotten().forEach(this::touch);
         } catch (RuntimeException e) {
             LOG.error("Could not end forgotten sessions", e);
@@ -408,7 +433,9 @@ public class Rooms {
     }
 
     private static List<Asking> questions(Snapshot now, String participant) {
-        return now.questions().stream().filter(a -> a.question().state != Question.State.HIDDEN)
+        List<Asked> visible = now.questions().stream().filter(a -> a.question().state != Question.State.HIDDEN).toList();
+        return IntStream.range(0, visible.size())
+                .filter(i -> i < QUESTIONS_SHOWN || visible.get(i).question().participant.equals(participant)).mapToObj(visible::get)
                 .map(a -> new Asking(a.question().id, a.question().text, a.voters().size(), a.question().state == Question.State.ANSWERED,
                         participant != null && a.voters().contains(participant), a.question().participant.equals(participant)))
                 .toList();

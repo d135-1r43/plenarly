@@ -5,6 +5,9 @@ import { useLanguage } from '../i18n';
 import { Confirm, Desk, Problem, remember, useAttempt } from '../ui/Desk';
 import { OpenSession } from '../ui/Invite';
 
+/** As many as the server allows. */
+const MOST = 500;
+
 export default function Decks() {
   const go = useNavigate();
   const { t: { decks: t, nav }, n, when } = useLanguage();
@@ -15,6 +18,7 @@ export default function Decks() {
   const load = async () => setDecks(await api.decks());
   useEffect(() => { attempt(t.failed.load, async () => { setDecks(await api.decks()); remember(true); }); }, [attempt, t.failed.load]);
 
+  const full = !!decks && decks.length >= MOST;
   const create = () => attempt(t.failed.create, async () => go(`/decks/${(await api.createDeck({ title: '', slides: [blankSlide('CHOICE')] })).id}`));
 
   return (
@@ -22,9 +26,10 @@ export default function Decks() {
       <div className="page">
         <div className="pagehead">
           <h1>{nav.decks}</h1>
-          {!!decks?.length && <button type="button" className="btn primary" onClick={create}>{t.create}</button>}
+          {!!decks?.length && <button type="button" className="btn primary" disabled={full} onClick={create}>{t.create}</button>}
         </div>
         <Problem>{problem}</Problem>
+        {full && <p className="notice calm">{t.full(MOST)}</p>}
         {decks?.length === 0 && (
           <div className="blankslate">
             <h2>{t.none}</h2>
@@ -44,7 +49,7 @@ export default function Decks() {
                     <td data-label={t.slides}>{n(d.slideCount)}{!d.ready && <span className="tag">{t.incomplete}</span>}</td>
                     <td data-label={t.edited}>{when(d.updatedAt)}</td>
                     <td className="rowactions">
-                      <button type="button" className="btn" aria-label={`${t.duplicate}: ${title}`} onClick={() => attempt(t.failed.duplicate, async () => { await api.copyDeck(d.id); await load(); })}>{t.duplicate}</button>
+                      <button type="button" className="btn" disabled={full} aria-label={`${t.duplicate}: ${title}`} onClick={() => attempt(t.failed.duplicate, async () => { await api.copyDeck(d.id); await load(); })}>{t.duplicate}</button>
                       <button type="button" className="btn" aria-label={`${t.remove}: ${title}`} onClick={() => setDoomed(d)}>{t.remove}</button>
                       <button type="button" className="btn primary" disabled={!d.ready} title={d.ready ? undefined : t.finishFirst} aria-label={`${t.present}: ${title}`}
                         onClick={() => setOpening(d)}>{t.present}</button>

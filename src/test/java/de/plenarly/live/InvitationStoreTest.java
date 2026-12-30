@@ -6,11 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.ClientErrorException;
 
 /** The daily limit of 20 and the end of a session, without anything being sent. */
@@ -22,6 +26,15 @@ class InvitationStoreTest {
 
     @Inject
     SessionStore sessions;
+
+    @Inject
+    EntityManager em;
+
+    @BeforeEach
+    @Transactional
+    void startOver() {
+        em.createNativeQuery("delete from invitation_quota").executeUpdate();
+    }
 
     private final String owner = UUID.randomUUID().toString();
 
@@ -57,5 +70,17 @@ class InvitationStoreTest {
         assertThrows(ClientErrorException.class, () -> store.add(session, owner, List.of("bo@example.org")));
         assertThrows(ClientErrorException.class, () -> store.retry(session, owner));
         assertEquals(0, Invitation.count("sessionId", session));
+    }
+
+    @Test
+    void manyAccountsTogetherHaveALimitToo() {
+        String[] twenty = IntStream.range(0, 20).mapToObj(i -> "p" + i + "@example.org").toArray(String[]::new);
+        for (int i = 0; i < 5; i++) {
+            sessions.open("account " + i, null, "Club", List.of(), List.of(twenty));
+        }
+        assertEquals(0, store.left(owner));
+        assertThrows(ClientErrorException.class, () -> open("ada@example.org"));
+        store.recover();
+        assertEquals(20, store.left(owner), "nothing was sent after all");
     }
 }

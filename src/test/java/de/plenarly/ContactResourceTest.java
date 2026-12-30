@@ -62,4 +62,13 @@ class ContactResourceTest {
         assertEquals(204, send("192.0.2.4", "other@example.org", "Someone else", ""));
         assertEquals(6, mailbox.getTotalMessagesSent());
     }
+
+    @Test
+    void oneAddressCannotCloseTheFormForOthers() {
+        for (int i = 0; i < 70; i++) {
+            send("192.0.2.5", "visitor@example.org", "Message " + i, "");
+        }
+        assertEquals(5, mailbox.getTotalMessagesSent());
+        assertEquals(204, send("192.0.2.6", "other@example.org", "Someone else", ""));
+    }
 }

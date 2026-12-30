@@ -26,6 +26,9 @@ public class ImageResource {
     @Inject
     CurrentUser user;
 
+    @Inject
+    Images images;
+
     public record Stored(UUID id) {
     }
 
@@ -41,6 +44,9 @@ public class ImageResource {
         String type = Images.typeOf(data);
         if (type == null) {
             throw new ClientErrorException("Only PNG, JPEG, WebP and GIF", Status.UNSUPPORTED_MEDIA_TYPE);
+        }
+        if (!images.fits(user.id(), data.length)) {
+            throw new ClientErrorException("No space left for more images", Status.CONFLICT);
         }
         Image image = new Image();
         image.id = UUID.randomUUID();

@@ -18,11 +18,13 @@ a { color: #1f1a33; }
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="width:100%;max-width:600px;border-radius:8px;overflow:hidden">
 <tr><td bgcolor="#e3e9f8" style="font:700 28px/1.2 'Helvetica Neue',Arial,sans-serif;color:#1f1a33"><img src="{site}/mail/header.jpg" width="600" alt="Plenarly" style="display:block;width:100%;height:auto;border:0"></td></tr>
 <tr><td class="inner" style="padding:36px 36px 24px;font:400 17px/1.5 'Source Sans 3','Helvetica Neue',Arial,sans-serif;color:#1f1a33">
-<h1>{title}</h1>
+<h1>{#if german}Einladung zu einer Abstimmung{#else}Invitation to a vote{/if}</h1>
 <p>{#if german}{host} lädt Sie ein, an dieser Sitzung teilzunehmen.{#else}{host} invites you to take part in this session.{/if}</p>
+<p>{#if german}Titel{#else}Title{/if}: <strong>{title}</strong></p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0"><tr><td bgcolor="#2c2647" style="border-radius:5px"><a href="{link}" style="display:inline-block;padding:14px 26px;font:600 17px/1.2 'Source Sans 3','Helvetica Neue',Arial,sans-serif;color:#ffffff;text-decoration:none">{#if german}Teilnehmen{#else}Take part{/if}</a></td></tr></table>
 <p><strong>{#if german}Ihre Antworten sind anonym.</strong> Plenarly speichert nicht, von welcher Adresse sie kommen.{#else}Your answers are anonymous.</strong> Plenarly does not store which address they come from.{/if}</p>
 <p>{#if german}Dieser Link ist nur für Sie. Er zählt als eine Person, auch auf mehreren Geräten. Leiten Sie ihn nicht weiter. Er gilt, bis die Sitzung endet.{#else}This link is only for you. It counts as one person, even on several devices. Do not forward it. It works until the session ends.{/if}</p>
+<p>{#if german}Titel und Name hat die einladende Person gewählt, nicht Plenarly.{#else}The title and the name were chosen by the person who invites you, not by Plenarly.{/if}</p>
 </td></tr>
 </table>
 <p style="margin:20px 0 0;font:400 14px/1.5 'Source Sans 3','Helvetica Neue',Arial,sans-serif;color:#57526b"><a href="{site}/impressum" style="color:#57526b">{#if german}Impressum{#else}Legal notice{/if}</a> &nbsp; <a href="{site}/datenschutz" style="color:#57526b">{#if german}Datenschutz{#else}Privacy policy{/if}</a></p>

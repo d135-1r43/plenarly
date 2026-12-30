@@ -7,7 +7,7 @@ import { ContactForm } from '../ui/ContactForm';
 import { LegalLinks } from '../ui/LegalLinks';
 
 /** Change it together with the text of the privacy policy. */
-const AS_OF = '2026-12-28';
+const AS_OF = '2026-12-30';
 
 function Paper({ title, children }: { title: string; children: (operator: Operator) => ReactNode }) {
   const { t: { legal: t, retry } } = useLanguage();
@@ -79,6 +79,7 @@ const German = ({ of: o }: { of: Operator }) => (
 
     <h2>Wenn Sie an einer Sitzung teilnehmen</h2>
     <p>Wir speichern Ihre Antworten, Ihre Fragen und welche Fragen Sie unterstützen, jeweils mit einer Zufallskennung. Bei Antworten und Fragen kommt der Zeitpunkt dazu. Ihr Browser erzeugt die Kennung für jede Sitzung neu. Sie sorgt dafür, dass ein Neuladen nicht doppelt zählt. Ihre IP-Adresse speichern wir nicht zu Ihren Antworten.</p>
+    <p>Wer einen falschen Code eingibt, dessen IP-Adresse bleibt höchstens etwa zwei Stunden im Arbeitsspeicher. So verhindern wir, dass Programme Codes durchprobieren. Rechtsgrundlage ist unser berechtigtes Interesse, Sitzungen vor Fremden zu schützen (Art. 6 Abs. 1 Buchst. f DSGVO).</p>
     <p>Manche Sitzungen sind nur für Eingeladene. Dann gibt uns die vortragende Person Ihre E-Mail-Adresse, und wir schicken Ihnen einen persönlichen Link{o.mail ? ' über unseren Mail-Dienstleister' : ''}. Die Zufallskennung entsteht aus diesem Link. Adressen und Antworten speichern wir getrennt und ohne Verbindung, den Link selbst speichern wir nicht. Endet die Sitzung, löschen wir die Adressen, es bleibt nur die Zahl der Eingeladenen. Nehmen nur sehr wenige Menschen teil, lässt sich eine Antwort trotzdem manchmal erraten.</p>
     <p>Freie Texte und Fragen können auf der Leinwand erscheinen. Schreiben Sie dort nichts Persönliches hinein, das der Saal nicht lesen soll. Die Ergebnisse sieht die vortragende Person, auch nach der Sitzung und als Export.</p>
     <p>Führt eine Firma, eine Schule oder eine andere Organisation die Sitzung durch, ist in der Regel sie für die Inhalte verantwortlich, und wir verarbeiten sie in ihrem Auftrag. Im Übrigen ist die Rechtsgrundlage unser berechtigtes Interesse, die von Ihnen gewünschte Teilnahme zu ermöglichen (Art. 6 Abs. 1 Buchst. f DSGVO).</p>
@@ -151,6 +152,7 @@ const English = ({ of: o }: { of: Operator }) => (
 
     <h2>When you take part in a session</h2>
     <p>We store your answers, your questions and which questions you support, each with a random identifier. Answers and questions also carry the time. Your browser makes up a new identifier for every session. It keeps a reload from counting twice. We do not store your IP address with your answers.</p>
+    <p>If you enter a wrong code, your IP address stays in memory for about two hours at most. This keeps programs from trying out codes. The legal basis is our legitimate interest in protecting sessions from strangers (Art. 6(1)(f) GDPR).</p>
     <p>Some sessions are for invited people only. The presenter then gives us your email address, and we send you a personal link{o.mail ? ' through our mail provider' : ''}. The random identifier comes from this link. We store addresses and answers apart, with no connection between them, and we do not store the link itself. When the session ends we delete the addresses; only the number of invited people remains. If very few people take part, an answer can still sometimes be guessed.</p>
     <p>Free texts and questions can appear on the big screen. Do not write anything personal there that the room should not read. The presenter sees the results, also after the session and as an export.</p>
     <p>If a company, a school or another organisation holds the session, it is usually responsible for the content, and we process it on its behalf. Otherwise the legal basis is our legitimate interest in enabling the participation you asked for (Art. 6(1)(f) GDPR).</p>

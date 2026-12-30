@@ -72,7 +72,7 @@ export default function Attend() {
       </div>
     );
   }
-  if (!view) return <div className="phone"><header><Logo /></header><main className="message">{!online && <p>{t.offline}</p>}</main></div>;
+  if (!view) return <div className="phone"><header><Logo /></header><main className="message">{problem ? <p role="alert">{t.problems[problem.reason] ?? t.problems.other}</p> : !online && <p>{t.offline}</p>}</main></div>;
 
   return (
     <div className="phone attending">
