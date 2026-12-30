@@ -4,6 +4,7 @@ import { api, blankSlide, type DeckSummary } from '../api';
 import { useLanguage } from '../i18n';
 import { Confirm, Desk, Problem, remember, useAttempt } from '../ui/Desk';
 import { OpenSession } from '../ui/Invite';
+import { useTitle } from '../ui/title';
 
 /** As many as the server allows. */
 const MOST = 500;
@@ -11,6 +12,7 @@ const MOST = 500;
 export default function Decks() {
   const go = useNavigate();
   const { t: { decks: t, nav }, n, when } = useLanguage();
+  useTitle(nav.decks);
   const { problem, attempt } = useAttempt();
   const [decks, setDecks] = useState<DeckSummary[] | null>(null);
   const [doomed, setDoomed] = useState<DeckSummary | null>(null);

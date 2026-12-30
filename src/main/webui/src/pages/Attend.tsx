@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { imageUrl, randomId, STEPS, type AudienceView, type Slide } from '../api';
 import { useLanguage } from '../i18n';
@@ -9,6 +9,7 @@ import { COLLECT, IdeaBallot } from '../ui/Ideas';
 import { LegalLinks } from '../ui/LegalLinks';
 import { useShuffle } from '../ui/motion';
 import { useTyping } from '../ui/typing';
+import { useTitle } from '../ui/title';
 
 type SendAnswer = Send<FromAudience>;
 
@@ -36,9 +37,10 @@ function ticketFor(code: string) {
 /** The phone in the audience. */
 export default function Attend() {
   const { code = '' } = useParams();
-  const { t: { attend: t, slide }, n } = useLanguage();
+  const { t: { attend: t, slide, ideas }, n } = useLanguage();
   const hello = useMemo(() => ({ t: 'join' as const, participant: whoAmI(code), ticket: ticketFor(code) }), [code]);
   const { view, problem, ended, online, send } = useRoom<AudienceView, FromAudience>(code, hello);
+  useTitle(view?.title);
   const [tab, setTab] = useState<'slide' | 'questions'>('slide');
   // Another personal link opened in the same tab doesn't load the page again by itself
   useEffect(() => {
@@ -51,6 +53,19 @@ export default function Attend() {
   const first = useRef({ slide: view?.slide?.id, asked: view?.asked });
   if (first.current.slide !== view?.slide?.id) first.current = { slide: view?.slide?.id, asked: view?.asked };
   const changed = first.current.asked !== view?.asked;
+  // A new slide replaces what had the focus. Whoever was in there goes on at its heading instead of the top of the page
+  const panel = useRef<HTMLDivElement>(null);
+  const shown = view?.slide ? `${view.slide.id} ${view.asked} ${view.step}` : '';
+  const inside = panel.current?.contains(document.activeElement) ?? false;
+  useLayoutEffect(() => {
+    if (inside && !panel.current?.contains(document.activeElement)) panel.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+    // Only when the slide is another one
+  }, [shown]); // oxlint-disable-line react-hooks/exhaustive-deps
+  const news = view?.slide && [
+    changed && view.slide.kind !== 'CONTENT' && t.changed,
+    `${t.slide} ${n(view.index + 1)}: ${view.slide.title || view.slide.text || t.look}`,
+    view.slide.kind === 'IDEAS' && view.step !== COLLECT && ideas.steps[view.step],
+  ].filter(Boolean).join(' ');
 
   if (problem?.reason === 'invited-only') {
     return (
@@ -78,13 +93,15 @@ export default function Attend() {
     <div className="phone attending">
       <header><strong>{view.title}</strong></header>
       <main>
+        {/* Always there, because screen readers only notice changes inside of it */}
+        <p className="unseen" role="status">{news}</p>
         {!online && <p className="notice" role="alert">{t.offline}</p>}
         {problem && <p className="notice" role="alert">{t.problems[problem.reason] ?? t.problems.other}</p>}
         {view.turnout && <p className="turnoutline">{t.present(view.turnout.people, view.turnout.invited)}{view.slide && view.slide.kind !== 'CONTENT' && <strong>{slide.turnout(view.turnout.answered, view.turnout.invited)}</strong>}</p>}
         {/* Both stay, so that nobody loses what they have entered by looking at the other */}
-        <div className="panel" hidden={tab !== 'slide'}>
-          {view.slide ? <Respond key={`${view.slide.id} ${view.asked} ${view.step}`} slide={view.slide} step={view.step} ideas={view.ideas ?? []} asked={view.asked!} changed={changed} mine={view.mine!} closed={view.closed} online={online} refused={problem?.n ?? 0} send={send} />
-          : <div className="message"><h1>{t.waiting}</h1><p>{t.waitingText}</p></div>}
+        <div className="panel" ref={panel} hidden={tab !== 'slide'}>
+          {view.slide ? <Respond key={shown} slide={view.slide} step={view.step} ideas={view.ideas ?? []} asked={view.asked!} changed={changed} mine={view.mine!} closed={view.closed} online={online} refused={problem?.n ?? 0} send={send} />
+          : <div className="message"><h1 tabIndex={-1}>{t.waiting}</h1><p>{t.waitingText}</p></div>}
         </div>
         <div className="panel" hidden={tab !== 'questions'}><Ask view={view} send={send} /></div>
       </main>
@@ -103,9 +120,9 @@ function Respond({ slide, step, ideas, asked, changed, mine, closed, online, ref
   const { t: { attend: t } } = useLanguage();
   return (
     <article className="respond">
-      {changed && slide.kind !== 'CONTENT' && <p className="notice calm" role="status">{t.changed}</p>}
+      {changed && slide.kind !== 'CONTENT' && <p className="notice calm">{t.changed}</p>}
       {slide.image && <img src={imageUrl(slide.image)} alt="" />}
-      {slide.title && <h1>{slide.title}</h1>}
+      {slide.title && <h1 tabIndex={-1}>{slide.title}</h1>}
       {slide.text && <p className="slide-body">{slide.text}</p>}
       {slide.kind === 'CONTENT' && !slide.title && !slide.text && <p>{t.look}</p>}
       {slide.kind === 'CHOICE' && <Pick slide={slide} asked={asked} mine={mine.picks} online={online} refused={refused} send={send} />}

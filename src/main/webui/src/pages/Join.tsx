@@ -4,11 +4,13 @@ import { api, ApiError } from '../api';
 import { useLanguage } from '../i18n';
 import { Logo } from '../ui/Desk';
 import { LegalLinks } from '../ui/LegalLinks';
+import { useTitle } from '../ui/title';
 
 /** For everybody who can't scan the code. */
 export default function Join() {
   const go = useNavigate();
   const { t: { join: t, retry } } = useLanguage();
+  useTitle(t.title);
   const [code, setCode] = useState('');
   const [problem, setProblem] = useState('');
 

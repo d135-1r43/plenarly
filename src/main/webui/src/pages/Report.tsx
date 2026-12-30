@@ -4,12 +4,14 @@ import { api, ApiError, csvUrl, type Report as Data } from '../api';
 import { useLanguage } from '../i18n';
 import { Desk, Problem, useAttempt } from '../ui/Desk';
 import { SlideView } from '../ui/SlideView';
+import { useTitle } from '../ui/title';
 
 export default function Report() {
   const { id = '' } = useParams();
   const { t: { report: t, sessions, present }, n, when } = useLanguage();
   const { problem, attempt } = useAttempt();
   const [data, setData] = useState<Data | null>(null);
+  useTitle(data?.title);
   const [gone, setGone] = useState(false);
   useEffect(() => {
     attempt(sessions.failed.load, async () => {

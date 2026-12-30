@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import { api, type SessionSummary } from '../api';
 import { useLanguage } from '../i18n';
 import { Confirm, Desk, Problem, useAttempt } from '../ui/Desk';
+import { useTitle } from '../ui/title';
 
 export default function Sessions() {
   const { t: { sessions: t, nav, decks }, n, when } = useLanguage();
+  useTitle(nav.sessions);
   const { problem, attempt } = useAttempt();
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [doomed, setDoomed] = useState<SessionSummary | null>(null);

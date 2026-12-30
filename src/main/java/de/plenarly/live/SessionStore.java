@@ -182,11 +182,12 @@ public class SessionStore {
     @Transactional
     List<Past> edit(Long id, String title, List<Slide> slides, Set<String> discard) {
         LiveSession s = locked(id);
-        Set<String> votable = past(s).stream().filter(Past::votable).map(Past::slide).collect(Collectors.toSet());
+        List<Past> past = past(s);
+        Set<String> votable = past.stream().filter(Past::votable).map(Past::slide).collect(Collectors.toSet());
         List<Slide> changed = s.slides.stream().filter(old -> !slides.contains(old))
                 .filter(old -> !votable.contains(old.id()) || slides.stream().noneMatch(old::asksTheSame)).toList();
         Set<String> ids = changed.stream().map(Slide::id).collect(Collectors.toSet());
-        List<Past> refused = past(s).stream().filter(p -> ids.contains(p.slide()) && !discard.contains(p.slide())).toList();
+        List<Past> refused = past.stream().filter(p -> ids.contains(p.slide()) && !discard.contains(p.slide())).toList();
         if (!refused.isEmpty()) {
             return refused;
         }
@@ -208,15 +209,24 @@ public class SessionStore {
         return List.of();
     }
 
-    private static List<Past> past(LiveSession s) {
-        List<Answer> answers = Answer.list("sessionId", s.id);
-        Set<String> voted = answers.stream().filter(a -> a.text == null).map(a -> a.slideId).collect(Collectors.toSet());
-        Map<String, Set<String>> people = answers.stream()
-                .collect(Collectors.groupingBy(a -> a.slideId, Collectors.mapping(a -> a.participant, Collectors.toSet())));
+    /** How many people answered a slide, and how many of the answers are votes rather than texts. */
+    private record Count(String slide, long people, long votes) {
+    }
+
+    /** Open editors ask for this every few seconds, so the database counts. */
+    private List<Past> past(LiveSession s) {
+        Map<String, Count> counts = em.createQuery("""
+                select a.slideId, count(distinct a.participant), sum(case when a.text is null then 1 else 0 end)
+                from Answer a where a.sessionId = :session group by a.slideId""", Object[].class).setParameter("session", s.id).getResultStream()
+                .map(c -> new Count((String) c[0], ((Number) c[1]).longValue(), ((Number) c[2]).longValue()))
+                .collect(Collectors.toMap(Count::slide, c -> c));
+        Count none = new Count(null, 0, 0);
         Set<String> shown = LiveSession.ids(s.shown);
-        return s.slides.stream().filter(slide -> slide == s.slide() || shown.contains(slide.id()) || people.containsKey(slide.id()))
-                .map(slide -> new Past(slide.id(), slide.title(), people.getOrDefault(slide.id(), Set.of()).size(),
-                        slide.open() && !voted.contains(slide.id()))).toList();
+        return s.slides.stream().filter(slide -> slide == s.slide() || shown.contains(slide.id()) || counts.containsKey(slide.id()))
+                .map(slide -> {
+                    Count c = counts.getOrDefault(slide.id(), none);
+                    return new Past(slide.id(), slide.title(), c.people(), slide.open() && c.votes() == 0);
+                }).toList();
     }
 
     @Transactional

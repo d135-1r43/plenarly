@@ -11,6 +11,7 @@ import { COLLECT, RANKING, VOTE } from '../ui/Ideas';
 import { InviteMore } from '../ui/Invite';
 import { useShuffle } from '../ui/motion';
 import { SlideView } from '../ui/SlideView';
+import { useTitle } from '../ui/title';
 
 /** The big screen. It is also where the presenter steers, by keyboard, clicker or the bar at the bottom. */
 export default function Present() {
@@ -28,6 +29,7 @@ export default function Present() {
   }, [id, go, tries]);
   const hello = useMemo(() => (desk ? { t: 'present' as const, key: desk.presenterKey } : null), [desk]);
   const { view, problem, ended, online, send } = useRoom<PresenterView, FromPresenter>(desk?.code, hello);
+  useTitle(view?.title);
   // While this computer slept, the session may have ended without a word
   const over = ended || problem?.reason === 'no-session' || problem?.reason === 'over';
   useEffect(() => { if (over) go(`/sessions/${id}`, { replace: true }); }, [over, id, go]);
