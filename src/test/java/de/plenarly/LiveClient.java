@@ -22,7 +22,11 @@ class LiveClient {
     private final Map<String, Integer> asked = new ConcurrentHashMap<>();
 
     LiveClient(URI base, String code, JsonObject hello) {
-        socket = BasicWebSocketConnector.create().baseUri(base).path("/ws/" + code)
+        this(base, code, hello, "127.0.0.1");
+    }
+
+    LiveClient(URI base, String code, JsonObject hello, String ip) {
+        socket = BasicWebSocketConnector.create().baseUri(base).addHeader("X-Forwarded-For", ip).path("/ws/" + code)
                 .onTextMessage((c, m) -> receive(new JsonObject(m))).connectAndAwait();
         send(hello);
     }

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import { useLanguage } from '../i18n';
 import { Logo } from '../ui/Desk';
 import { LegalLinks } from '../ui/LegalLinks';
@@ -17,8 +17,8 @@ export default function Join() {
     try {
       if ((await api.exists(code)).exists) go(`/s/${code}`);
       else setProblem(t.unknown);
-    } catch {
-      setProblem(retry);
+    } catch (e) {
+      setProblem(e instanceof ApiError && e.status === 429 ? t.tooMany : retry);
     }
   }
 

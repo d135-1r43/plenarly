@@ -8,12 +8,18 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import de.plenarly.deck.Image;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 
@@ -115,5 +121,22 @@ class DeckResourceTest {
         given().auth().preemptive().basic("alice", "alice").contentType("application/octet-stream")
                 .body("<svg onload='alert(1)'/>".getBytes()).post("/api/images").then().statusCode(415);
         given().auth().preemptive().basic("alice", "alice").contentType(ContentType.JSON).body("{}").post("/api/images").then().statusCode(415);
+    }
+
+    private static int upload(String user, int size) {
+        return given().auth().preemptive().basic(user, user).contentType("application/octet-stream").body(Arrays.copyOf(PNG, size))
+                .post("/api/images").statusCode();
+    }
+
+    @Test
+    void imagesHaveALimitPerAccount() {
+        // The database may still have those of an earlier run
+        QuarkusTransaction.requiringNew().run(() -> Image.delete("owner in ('alice', 'bob')"));
+        assertEquals(201, upload("bob", 600_000));
+        assertEquals(409, upload("bob", 600_000));
+        assertEquals(201, upload("alice", 600_000));
+        // Not on any slide for more than a day
+        QuarkusTransaction.requiringNew().run(() -> Image.update("createdAt = ?1 where owner = ?2", Instant.now().minus(2, ChronoUnit.DAYS), "bob"));
+        assertEquals(201, upload("bob", 600_000));
     }
 }

@@ -91,7 +91,8 @@ public class Invitations {
         for (int attempt = 1; attempt <= TRIES; attempt++) {
             try {
                 new invite(letter.german(), title, letter.host(), link, letter.site()).to(mail.email())
-                        .subject((letter.german() ? "Einladung: " : "Invitation: ") + title).sendAndAwait();
+                        // Never the presenter's words, or strangers could send anything they like in our name
+                        .subject(letter.german() ? "Einladung zu einer Abstimmung" : "Invitation to a vote").sendAndAwait();
                 return true;
             } catch (RuntimeException e) {
                 // Without the address: logs outlive the session

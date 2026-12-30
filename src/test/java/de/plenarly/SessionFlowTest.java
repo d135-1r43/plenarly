@@ -178,4 +178,45 @@ class SessionFlowTest {
         as("alice").delete("/api/sessions/" + session.getLong("id")).then().statusCode(204);
         ada.await(m -> "ended".equals(m.getString("t")));
     }
+
+    @Test
+    void aConnectionIsOnePerson() throws Exception {
+        JsonObject session = Api.open("alice", deck("Mine", slide("a", "CONTENT", "Hello")));
+        LiveClient stage = presenter(session);
+        LiveClient eve = participant(session.getString("code"));
+        stage.await(m -> m.getInteger("people") == 1);
+        eve.send(msg("join").put("participant", UUID.randomUUID().toString()));
+        eve.refused("bad-message");
+    }
+
+    @Test
+    void codesCannotBeTriedOut() throws Exception {
+        String code = Api.open("alice", deck("Mine", slide("a", "CONTENT", "Hello"))).getString("code");
+        JsonObject join = msg("join").put("participant", UUID.randomUUID().toString());
+        for (int i = 0; i < 5; i++) {
+            given().header("X-Forwarded-For", "2001:db8::" + i).get("/api/rooms/00000" + i).then().body("exists", is(false));
+            new LiveClient(base, "00000" + i, join, "2001:db8::1:" + i).refused("no-session");
+        }
+        given().header("X-Forwarded-For", "2001:db8::9").get("/api/rooms/" + code).then().statusCode(429);
+        new LiveClient(base, code, join, "2001:db8::9").refused("wrong-codes");
+        given().header("X-Forwarded-For", "2001:db8:1::9").get("/api/rooms/" + code).then().body("exists", is(true));
+        new LiveClient(base, code, join, "2001:db8:1::9").await(m -> "audience".equals(m.getString("t")));
+    }
+
+    @Test
+    void onlyTheTopQuestionsAreShown() throws Exception {
+        JsonObject session = Api.open("alice", deck("Q&A", slide("a", "CONTENT", "Hello")));
+        for (int i = 0; i < 30; i++) {
+            LiveClient crowd = participant(session.getString("code"));
+            for (int j = 0; j < 10; j++) {
+                crowd.send(msg("ask").put("text", "Question " + i + "." + j));
+            }
+            crowd.await(m -> m.getJsonArray("questions").stream().filter(q -> ((JsonObject) q).getBoolean("mine")).count() == 10);
+            crowd.socket.closeAndAwait();
+        }
+        LiveClient late = participant(session.getString("code"));
+        assertEquals(100, late.await(m -> "audience".equals(m.getString("t"))).getJsonArray("questions").size());
+        late.send(msg("ask").put("text", "One more?"));
+        late.refused("many-questions");
+    }
 }

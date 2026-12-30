@@ -29,6 +29,7 @@ import jakarta.ws.rs.core.Response.Status;
 public class DeckResource {
 
     private static final int TITLE = 100;
+    private static final int DECKS_EACH = 500;
 
     @Inject
     CurrentUser user;
@@ -109,6 +110,9 @@ public class DeckResource {
     }
 
     private Deck fresh() {
+        if (Deck.count("owner", user.id()) >= DECKS_EACH) {
+            throw new ClientErrorException("Too many presentations", Status.CONFLICT);
+        }
         Deck deck = new Deck();
         deck.owner = user.id();
         return deck;

@@ -13,7 +13,7 @@ export type FromPresenter =
 /** False when there is no connection. */
 export type Send<Message> = (message: Message) => boolean;
 
-const FINAL = new Set(['no-session', 'not-presenter', 'invited-only']);
+const FINAL = new Set(['no-session', 'not-presenter', 'invited-only', 'full', 'wrong-codes']);
 const SHOWN_MS = 6000;
 
 /** Calls `again` whenever a lost connection is back, after the greeting. */

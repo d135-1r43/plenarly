@@ -98,7 +98,8 @@ class InvitationTest {
         String ada = key("ada@example.org", code);
         String bo = key("bo@example.org", code);
         assertNotEquals(ada, bo);
-        assertEquals("Einladung: Works council", mailTo("ada@example.org").getSubject());
+        assertEquals("Einladung zu einer Abstimmung", mailTo("ada@example.org").getSubject(), "nothing the presenter wrote");
+        assertTrue(mailTo("ada@example.org").getText().contains("Titel: Works council"));
         assertTrue(mailTo("ada@example.org").getHtml().contains("#" + ada));
 
         LiveClient stage = presenter(session);

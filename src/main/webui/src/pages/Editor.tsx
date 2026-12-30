@@ -294,7 +294,7 @@ function Picture({ slide, update }: { slide: Slide; update: (patch: Partial<Slid
       setState('idle');
     } catch (e) {
       if (e instanceof ApiError && e.signedOut) signInAgain();
-      setState(e instanceof ApiError && e.status === 415 ? t.wrongType : t.uploadFailed);
+      setState(e instanceof ApiError && e.status === 415 ? t.wrongType : e instanceof ApiError && e.status === 409 ? t.noSpace : t.uploadFailed);
     }
   }
   return (

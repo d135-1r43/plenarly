@@ -25,6 +25,13 @@ public class InvitationStore {
     @ConfigProperty(name = "plenarly.invitations.per-day", defaultValue = "500")
     int perDay;
 
+    /** Of all accounts together, so that many new accounts can't ruin the reputation of the mail server. */
+    @ConfigProperty(name = "plenarly.invitations.per-day-total", defaultValue = "2000")
+    int perDayTotal;
+
+    /** Whose quota is the one of all accounts. */
+    private static final String EVERYBODY = "*";
+
     @Inject
     EntityManager em;
 
@@ -72,19 +79,27 @@ public class InvitationStore {
     }
 
     int left(String owner) {
+        return Math.min(left(owner, perDay), left(EVERYBODY, perDayTotal));
+    }
+
+    private int left(String owner, int max) {
         List<?> used = em.createNativeQuery("select mails from invitation_quota where owner = :owner and day = :day")
                 .setParameter("owner", owner).setParameter("day", today()).getResultList();
-        return Math.max(0, perDay - (used.isEmpty() ? 0 : ((Number) used.getFirst()).intValue()));
+        return Math.max(0, max - (used.isEmpty() ? 0 : ((Number) used.getFirst()).intValue()));
     }
 
     private void charge(String owner, int mails) {
-        if (mails == 0) {
-            return;
+        if (mails > 0) {
+            charge(owner, mails, perDay);
+            charge(EVERYBODY, mails, perDayTotal);
         }
-        int charged = mails > perDay ? 0 : em.createNativeQuery("""
+    }
+
+    private void charge(String owner, int mails, int max) {
+        int charged = mails > max ? 0 : em.createNativeQuery("""
                 insert into invitation_quota as q (owner, day, mails) values (:owner, :day, :n)
                 on conflict (owner, day) do update set mails = q.mails + :n where q.mails + :n <= :max""")
-                .setParameter("owner", owner).setParameter("day", today()).setParameter("n", mails).setParameter("max", perDay)
+                .setParameter("owner", owner).setParameter("day", today()).setParameter("n", mails).setParameter("max", max)
                 .executeUpdate();
         if (charged == 0) {
             throw new ClientErrorException("Too many invitations today", Status.TOO_MANY_REQUESTS);
@@ -93,10 +108,12 @@ public class InvitationStore {
 
     /** For mails that never went out. */
     private void refund(Long session, int mails) {
-        em.createNativeQuery("""
-                update invitation_quota set mails = greatest(0, mails - :n)
-                where owner = (select owner from live_session where id = :session) and day = :day""")
-                .setParameter("n", mails).setParameter("session", session).setParameter("day", today()).executeUpdate();
+        LiveSession s = LiveSession.findById(session);
+        // In the same order as charging, or two of them could wait for each other
+        for (String owner : s == null ? List.of(EVERYBODY) : List.of(s.owner, EVERYBODY)) {
+            em.createNativeQuery("update invitation_quota set mails = greatest(0, mails - :n) where owner = :owner and day = :day")
+                    .setParameter("n", mails).setParameter("owner", owner).setParameter("day", today()).executeUpdate();
+        }
     }
 
     private static LocalDate today() {

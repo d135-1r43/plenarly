@@ -29,6 +29,8 @@ public class SessionStore {
     static final int WORDS_EACH = 3;
     static final int TEXTS_EACH = 5;
     static final int QUESTIONS_EACH = 10;
+    /** Open ones in a session. The presenter makes room by answering or hiding some. */
+    static final int QUESTIONS_OPEN = 300;
     static final int WORD_LENGTH = 40;
     static final int TEXT_LENGTH = 250;
     static final int QUESTION_LENGTH = 300;
@@ -357,6 +359,9 @@ public class SessionStore {
         String clean = clean(text, QUESTION_LENGTH);
         if (Question.count("sessionId = ?1 and participant = ?2", id, participant) >= QUESTIONS_EACH) {
             throw new Refused("limit");
+        }
+        if (Question.count("sessionId = ?1 and state = ?2", id, Question.State.OPEN) >= QUESTIONS_OPEN) {
+            throw new Refused("many-questions");
         }
         Question q = new Question();
         q.sessionId = id;

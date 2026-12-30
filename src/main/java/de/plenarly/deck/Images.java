@@ -1,5 +1,8 @@
 package de.plenarly.deck;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+import io.quarkus.runtime.configuration.MemorySize;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -9,6 +12,25 @@ public class Images {
 
     @Inject
     EntityManager em;
+
+    @ConfigProperty(name = "plenarly.images.per-account", defaultValue = "200M")
+    MemorySize perAccount;
+
+    /** Whether the owner's pictures stay within the limit with {@code bytes} more. Those on no slide make room first. */
+    boolean fits(String owner, int bytes) {
+        // One upload at a time per person, or several at once would each see the same free space
+        em.createNativeQuery("select cast(pg_advisory_xact_lock(hashtextextended(:who, 1)) as text)").setParameter("who", owner).getSingleResult();
+        long most = perAccount.asLongValue();
+        if (used(owner) + bytes > most) {
+            deleteUnused(owner);
+        }
+        return used(owner) + bytes <= most;
+    }
+
+    private long used(String owner) {
+        return ((Number) em.createNativeQuery("select coalesce(sum(octet_length(data)), 0) from image where owner = :owner")
+                .setParameter("owner", owner).getSingleResult()).longValue();
+    }
 
     /** The type found in the bytes themselves, or null. What the browser claims doesn't count; SVG can carry scripts and is refused. */
     static String typeOf(byte[] b) {
