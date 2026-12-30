@@ -63,7 +63,8 @@ services:
       QUARKUS_OIDC_AUTH_SERVER_URL: http://plenarly-keycloak:8080/auth/realms/plenarly
       QUARKUS_OIDC_CREDENTIALS_SECRET: ${SERVICE_PASSWORD_64_OIDC}
       QUARKUS_OIDC_CONNECTION_DELAY: 60S
-      # Only Caddy reaches the app, so its forwarding headers can be trusted
+      # From outside, everything comes through Caddy, so the forwarding headers can be trusted. Other containers in Coolify's
+      # shared network could reach the app directly and make them up. It is in there because of the database.
       QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING: "true"
       QUARKUS_HTTP_PROXY_ALLOW_X_FORWARDED: "true"
       QUARKUS_HTTP_PROXY_ENABLE_FORWARDED_HOST: "true"
