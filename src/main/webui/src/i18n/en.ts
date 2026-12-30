@@ -8,6 +8,8 @@ export const en = {
     main: 'Main', decks: 'Presentations', sessions: 'Sessions', logIn: 'Log in', logOut: 'Log out', join: 'Join a session', skip: 'Skip to content',
   },
   retry: 'Check your connection and try again.',
+  loadFailed: 'This could not be loaded.',
+  again: 'Try again',
   cancel: 'Cancel',
   people,
   kinds: {
@@ -117,6 +119,7 @@ export const en = {
     up: 'Move up', down: 'Move down', duplicate: 'Duplicate', remove: 'Delete', removed: 'Slide deleted.', undo: 'Undo',
     empty: 'This presentation has no slides yet.', saved: 'Saved', saving: 'Saving…', unsaved: 'Not saved.',
     conflict: 'This presentation was changed in another window. Reload to get that version; your latest changes here will be lost.', reload: 'Reload',
+    leave: 'Leave without saving?', leaveText: 'Your latest changes could not be saved. If you leave this page now, they are lost.', leaveAnyway: 'Leave anyway', full: (most: number) => `A presentation can have up to ${most} slides.`,
     unfinished: (n: number) => (n === 1 ? '1 slide is unfinished' : `${n} slides are unfinished`), missing: 'Unfinished', gone: 'This presentation doesn’t exist, or it belongs to another account.', back: 'To your presentations',
   },
   live: {

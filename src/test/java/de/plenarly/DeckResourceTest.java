@@ -86,6 +86,14 @@ class DeckResourceTest {
     }
 
     @Test
+    void savingTheSameAgainIsNoConflict() {
+        int id = create("alice", deck("v0"));
+        String saved = deck(" v1 ", slide("a", "CHOICE", "Tea?", "Yes", "")).encode();
+        int version = as("alice").body(saved).put("/api/decks/" + id).then().statusCode(200).extract().path("version");
+        as("alice").body(saved).put("/api/decks/" + id).then().statusCode(200).body("version", is(version));
+    }
+
+    @Test
     void halfWrittenDecksAreSavedButCannotBePresented() {
         int id = create("alice", deck("", slide("a", "CHOICE", "Tea?", "Yes", "")));
         as("alice").get("/api/decks").then().body("ready", contains(false));

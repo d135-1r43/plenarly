@@ -80,6 +80,12 @@ export function useAttempt() {
 
 export const Problem = ({ children }: { children: ReactNode }) => (children ? <p className="notice" role="alert">{children}</p> : null);
 
+/** Loading didn't work, which says nothing about whether the thing exists. */
+export function Failed({ again }: { again: () => void }) {
+  const { t } = useLanguage();
+  return <><p role="alert">{t.loadFailed} {t.retry}</p><button type="button" className="btn" onClick={again}>{t.again}</button></>;
+}
+
 export function Confirm({ title, text, action, onConfirm, onClose }: { title: string; text: string; action: string; onConfirm: () => void; onClose: () => void }) {
   const { t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);

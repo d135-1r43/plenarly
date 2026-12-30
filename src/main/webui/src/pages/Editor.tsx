@@ -1,82 +1,63 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError, blankSlide, canWeave, chartOf, complete, KINDS, signInAgain, randomId, type Kind, type Slide } from '../api';
 import { useLanguage } from '../i18n';
-import { Desk, Problem, useAttempt } from '../ui/Desk';
+import { Confirm, Desk, Failed, Problem, useAttempt } from '../ui/Desk';
 import { OpenSession } from '../ui/Invite';
 import { ElectionForm } from '../ui/Election';
 import { VoteForm } from '../ui/Ideas';
 import { LiveBar, Locked, useLive } from '../ui/Live';
+import { Saver, type Status } from '../ui/saver';
 import { EMPTY, SlideView } from '../ui/SlideView';
 
 interface Content { title: string; slides: Slide[] }
-type Status = 'saved' | 'saving' | 'unsaved' | 'conflict';
-const PAUSE_MS = 700;
+/** As many as the server takes. */
+const MOST_SLIDES = 100;
+const LEAVING_MS = 3000;
 
-/** Saves in the background, one request at a time, always with the version the last answer brought. */
 function useDeck(id: string) {
   const [content, setContent] = useState<Content | null>(null);
   const [status, setStatus] = useState<Status>('saved');
   const [saved, setSaved] = useState(0);
-  const [gone, setGone] = useState(false);
-  const latest = useRef<Content | null>(null);
-  const stored = useRef<Content | null>(null);
-  const version = useRef(0);
-  const running = useRef<Promise<boolean> | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const stuck = useRef(false);
-
-  /** True when everything is on the server. */
-  const flush = useCallback((): Promise<boolean> => {
-    clearTimeout(timer.current);
-    const save = async () => {
-      try {
-        while (latest.current && latest.current !== stored.current) {
-          if (stuck.current) return false;
-          const sent = latest.current;
-          setStatus('saving');
-          version.current = (await api.saveDeck(id, { ...sent, version: version.current })).version;
-          stored.current = sent;
-          setSaved(version.current);
-        }
-        setStatus('saved');
-        return true;
-      } catch (e) {
-        if (e instanceof ApiError && e.signedOut) signInAgain();
-        stuck.current = e instanceof ApiError && e.status === 409;
-        setStatus(stuck.current ? 'conflict' : 'unsaved');
-        // Try again by itself: the connection may just have dropped
-        if (!stuck.current) timer.current = setTimeout(flush, 5000);
-        return false;
-      }
-    };
-    // Cleared in a later step even if there was nothing to save; otherwise the finished promise would block every save after it
-    running.current ??= save().finally(() => { running.current = null; });
-    return running.current;
-  }, [id]);
+  const [trouble, setTrouble] = useState<'gone' | 'failed' | null>(null);
+  const [tries, setTries] = useState(0);
+  const saver = useRef<Saver<Content> | null>(null);
 
   const change = useCallback((edit: (c: Content) => Content) => {
-    if (!latest.current) return;
-    latest.current = edit(latest.current);
-    setContent(latest.current);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(flush, PAUSE_MS);
-  }, [flush]);
+    if (!saver.current) return;
+    saver.current.change(edit(saver.current.content));
+    setContent(saver.current.content);
+  }, []);
+  /** True when everything is on the server. */
+  const flush = useCallback(async () => saver.current?.flush() ?? true, []);
+  const dirty = useCallback(() => !!saver.current?.dirty, []);
+  const again = useCallback(() => setTries((n) => n + 1), []);
 
   useEffect(() => {
     let current = true;
+    setTrouble(null);
+    const put = async (c: Content, version: number) => {
+      try {
+        return (await api.saveDeck(id, { ...c, version })).version;
+      } catch (e) {
+        if (e instanceof ApiError && e.signedOut) signInAgain();
+        throw e;
+      }
+    };
     api.deck(id).then((d) => {
       if (!current) return;
-      version.current = d.version;
-      latest.current = stored.current = { title: d.title, slides: d.slides };
-      setContent(latest.current);
+      saver.current = new Saver({ title: d.title, slides: d.slides }, d.version, put, (now, version) => {
+        setStatus(now);
+        setSaved(version);
+      });
+      setContent(saver.current.content);
     }, (e) => {
       if (e instanceof ApiError && e.signedOut) signInAgain();
-      else setGone(true);
+      else if (current) setTrouble(e instanceof ApiError && e.status === 404 ? 'gone' : 'failed');
     });
     const warn = (e: BeforeUnloadEvent) => {
-      if (latest.current !== stored.current && !stuck.current) {
-        flush();
+      if (saver.current?.dirty) {
+        void saver.current.flush();
         e.preventDefault();
       }
     };
@@ -84,25 +65,50 @@ function useDeck(id: string) {
     return () => {
       current = false;
       removeEventListener('beforeunload', warn);
-      flush().finally(() => clearTimeout(timer.current));
+      saver.current?.close();
+      saver.current = null;
     };
-  }, [id, flush]);
+  }, [id, tries]);
 
-  return { content, status, saved, gone, change, flush };
+  return { content, status, saved, trouble, again, change, flush, dirty };
+}
+
+/** Saves before somebody goes to another page. Only asks if that doesn't work. */
+function Leaving({ dirty, flush }: { dirty: () => boolean; flush: () => Promise<boolean> }) {
+  const { t: { editor: t } } = useLanguage();
+  const [asking, setAsking] = useState(false);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname && dirty());
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    let current = true;
+    const late = new Promise<boolean>((done) => { setTimeout(() => done(false), LEAVING_MS); });
+    void Promise.race([flush(), late]).then((ok) => {
+      if (!current) return;
+      if (ok) blocker.proceed();
+      else setAsking(true);
+    });
+    return () => { current = false; };
+  }, [blocker, flush]);
+  if (!asking) return null;
+  return (
+    <Confirm title={t.leave} text={t.leaveText} action={t.leaveAnyway} onConfirm={() => blocker.proceed?.()}
+      onClose={() => { setAsking(false); if (blocker.state === 'blocked') blocker.reset(); }} />
+  );
 }
 
 export default function Editor() {
   const { id = '' } = useParams();
   const go = useNavigate();
   const { t: { editor: t, decks, kinds } } = useLanguage();
-  const { content, status, saved, gone, change, flush } = useDeck(id);
+  const { content, status, saved, trouble, again, change, flush, dirty } = useDeck(id);
   const { problem, attempt } = useAttempt();
   const [chosen, setChosen] = useState<string | null>(null);
   const [removed, setRemoved] = useState<{ slide: Slide; at: number } | null>(null);
   const [opening, setOpening] = useState(false);
   const live = useLive(Number(id), saved);
 
-  if (gone) return <Desk><div className="page blankslate"><h1>{t.gone}</h1><Link className="btn" to="/decks">{t.back}</Link></div></Desk>;
+  if (trouble === 'failed') return <Desk><div className="page blankslate"><Failed again={again} /></div></Desk>;
+  if (trouble) return <Desk><div className="page blankslate"><h1>{t.gone}</h1><Link className="btn" to="/decks">{t.back}</Link></div></Desk>;
   if (!content) return <Desk>{null}</Desk>;
 
   const { slides } = content;
@@ -113,7 +119,9 @@ export default function Editor() {
 
   const setSlides = (edit: (s: Slide[]) => Slide[]) => change((c) => ({ ...c, slides: edit(c.slides) }));
   const update = (patch: Partial<Slide>) => setSlides((all) => all.map((s) => (s.id === slide!.id ? { ...s, ...patch } : s)));
+  const full = slides.length >= MOST_SLIDES;
   const insert = (s: Slide, index: number) => {
+    if (full) return;
     setSlides((all) => all.toSpliced(index, 0, s));
     setChosen(s.id);
   };
@@ -127,7 +135,8 @@ export default function Editor() {
     setChosen((slides[at + 1] ?? slides[at - 1])?.id ?? null);
     setSlides((all) => all.toSpliced(at, 1));
   };
-  const present = () => attempt(decks.failed.open, async () => { if (await flush()) setOpening(true); });
+  const store = async () => { if (!(await flush())) throw new Error('Not saved'); };
+  const present = () => attempt(decks.failed.open, async () => { await store(); setOpening(true); });
 
   return (
     <Desk bar={(
@@ -138,7 +147,8 @@ export default function Editor() {
         <button type="button" className="btn primary" disabled={!slides.length || unfinished > 0 || status === 'conflict'} title={unfinished ? decks.finishFirst : undefined} onClick={present}>{decks.present}</button>
       </div>
     )}>
-      {opening && <OpenSession onClose={() => setOpening(false)} onOpen={async (emails) => { if (await flush()) go(`/present/${(await api.open(Number(id), emails)).id}`); }} />}
+      {opening && <OpenSession onClose={() => setOpening(false)} onOpen={async (emails) => { await store(); go(`/present/${(await api.open(Number(id), emails)).id}`); }} />}
+      <Leaving dirty={dirty} flush={flush} />
       <div className="editor">
         <nav className="rail" aria-label={t.slides}>
           <ol>
@@ -155,8 +165,9 @@ export default function Editor() {
           <details className="add" open={!slides.length || undefined}>
             <summary className="btn">{t.add}</summary>
             <div>
+              {full && <p>{t.full(MOST_SLIDES)}</p>}
               {KINDS.map((k) => (
-                <button key={k} type="button" onClick={(e) => { e.currentTarget.closest('details')!.open = false; add(k); }}><strong>{kinds[k].name}</strong><span>{kinds[k].about}</span></button>
+                <button key={k} type="button" disabled={full} onClick={(e) => { e.currentTarget.closest('details')!.open = false; add(k); }}><strong>{kinds[k].name}</strong><span>{kinds[k].about}</span></button>
               ))}
             </div>
           </details>
@@ -167,7 +178,7 @@ export default function Editor() {
           <LiveBar live={live} ready={slides.length > 0 && !unfinished && status !== 'conflict'} flush={flush} />
           <Problem>{problem}</Problem>
           {removed && (
-            <p className="undo" role="status">{t.removed} <button type="button" className="btn" onClick={() => { insert(removed.slide, removed.at); setRemoved(null); }}>{t.undo}</button></p>
+            <p className="undo" role="status">{t.removed} <button type="button" className="btn" disabled={full} onClick={() => { insert(removed.slide, removed.at); setRemoved(null); }}>{t.undo}</button></p>
           )}
           {slide
             ? <section className="screen" aria-label={t.preview}><div className="screen-inner"><SlideView slide={slide} results={EMPTY} /></div></section>
@@ -180,7 +191,7 @@ export default function Editor() {
             <div className="slideactions">
               <button type="button" className="btn" disabled={at === 0} onClick={() => move(-1)}>{t.up}</button>
               <button type="button" className="btn" disabled={at === slides.length - 1} onClick={() => move(1)}>{t.down}</button>
-              <button type="button" className="btn" onClick={() => insert({ ...slide, id: randomId() }, at + 1)}>{t.duplicate}</button>
+              <button type="button" className="btn" disabled={full} title={full ? t.full(MOST_SLIDES) : undefined} onClick={() => insert({ ...slide, id: randomId() }, at + 1)}>{t.duplicate}</button>
               <button type="button" className="btn" disabled={!!past} onClick={remove}>{t.remove}</button>
             </div>
             {past && <Locked past={past} onRelease={() => live.release([slide.id])} />}

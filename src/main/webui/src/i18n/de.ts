@@ -8,6 +8,8 @@ export const de: Texts = {
     main: 'Hauptnavigation', decks: 'Präsentationen', sessions: 'Sitzungen', logIn: 'Anmelden', logOut: 'Abmelden', join: 'Teilnehmen', skip: 'Zum Inhalt',
   },
   retry: 'Prüfen Sie Ihre Verbindung und versuchen Sie es noch einmal.',
+  loadFailed: 'Das konnte nicht geladen werden.',
+  again: 'Noch einmal versuchen',
   cancel: 'Abbrechen',
   people,
   kinds: {
@@ -116,6 +118,7 @@ export const de: Texts = {
     up: 'Nach oben', down: 'Nach unten', duplicate: 'Duplizieren', remove: 'Löschen', removed: 'Folie gelöscht.', undo: 'Rückgängig',
     empty: 'Diese Präsentation hat noch keine Folien.', saved: 'Gespeichert', saving: 'Wird gespeichert…', unsaved: 'Nicht gespeichert.',
     conflict: 'Diese Präsentation wurde in einem anderen Fenster geändert. Beim Neuladen erhalten Sie jene Fassung; Ihre letzten Änderungen hier gehen verloren.', reload: 'Neu laden',
+    leave: 'Ohne Speichern verlassen?', leaveText: 'Ihre letzten Änderungen konnten nicht gespeichert werden. Wenn Sie die Seite jetzt verlassen, gehen sie verloren.', leaveAnyway: 'Trotzdem verlassen', full: (most) => `Mehr als ${most} Folien sind nicht möglich.`,
     unfinished: (n) => (n === 1 ? '1 Folie ist unfertig' : `${n} Folien sind unfertig`), missing: 'Unfertig', gone: 'Diese Präsentation gibt es nicht, oder sie gehört zu einem anderen Konto.', back: 'Zu Ihren Präsentationen',
   },
   live: {

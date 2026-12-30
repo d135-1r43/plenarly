@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { api, ApiError, signInAgain, spaced, type PresenterDesk, type PresenterView } from '../api';
 import { useLanguage } from '../i18n';
 import { useRoom, type FromPresenter, type Send } from '../room';
 import { Bots } from '../ui/Bots';
-import { Confirm } from '../ui/Desk';
+import { Confirm, Failed } from '../ui/Desk';
 import { Hall } from '../ui/Hall';
 import { COLLECT, RANKING, VOTE } from '../ui/Ideas';
 import { InviteMore } from '../ui/Invite';
@@ -18,23 +18,41 @@ export default function Present() {
   const go = useNavigate();
   const { t: { present: t } } = useLanguage();
   const [desk, setDesk] = useState<PresenterDesk | null>(null);
-  const [gone, setGone] = useState(false);
+  const [trouble, setTrouble] = useState<'gone' | 'failed' | null>(null);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     api.session(id).then((d) => (d.running ? setDesk(d) : go(`/sessions/${id}`, { replace: true })), (e) => {
       if (e instanceof ApiError && e.signedOut) signInAgain();
-      else setGone(true);
+      else setTrouble(e instanceof ApiError && e.status === 404 ? 'gone' : 'failed');
     });
-  }, [id, go]);
+  }, [id, go, tries]);
   const hello = useMemo(() => (desk ? { t: 'present' as const, key: desk.presenterKey } : null), [desk]);
   const { view, problem, ended, online, send } = useRoom<PresenterView, FromPresenter>(desk?.code, hello);
   // While this computer slept, the session may have ended without a word
   const over = ended || problem?.reason === 'no-session' || problem?.reason === 'over';
   useEffect(() => { if (over) go(`/sessions/${id}`, { replace: true }); }, [over, id, go]);
 
-  if (gone) return <main className="stage lonely"><h1>{t.gone}</h1><Link className="btn call" to="/sessions">{t.back}</Link></main>;
-  if (!desk || !view) return <main className="stage" />;
+  if (trouble === 'failed') return <main className="stage lonely"><Failed again={() => { setTrouble(null); setTries((x) => x + 1); }} /></main>;
+  if (trouble) return <main className="stage lonely"><h1>{t.gone}</h1><Link className="btn call" to="/sessions">{t.back}</Link></main>;
+  if (!desk || !view) return <main className="stage lonely">{desk && !online && <Offline />}</main>;
   return <Stage desk={desk} view={view} online={online} refused={!!problem} send={send} />;
 }
+
+/** Before the first slide. Usually the connection is there at once, so this waits a moment. */
+function Offline() {
+  const { t: { present: t } } = useLanguage();
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), 2000);
+    return () => clearTimeout(timer);
+  }, []);
+  return late && <p role="alert">{t.offline}</p>;
+}
+
+/** After a mouse click the keys belong to the slides again. Otherwise space would press the same button once more. */
+const letGo = (e: MouseEvent) => {
+  if (e.detail > 0) (document.activeElement as HTMLElement | null)?.blur();
+};
 
 function Stage({ desk, view, online, refused, send }: { desk: PresenterDesk; view: PresenterView; online: boolean; refused: boolean; send: Send<FromPresenter> }) {
   const { t: { present: t }, n } = useLanguage();
@@ -87,7 +105,7 @@ function Stage({ desk, view, online, refused, send }: { desk: PresenterDesk; vie
         {slide && view.invited === null && <span className="joinline">{address}/join <strong>{spaced(view.code)}</strong></span>}
       </header>
 
-      <div className="stagebody">
+      <div className="stagebody" onClick={letGo}>
         {slide
           ? <div className="screen" key={slide.id}><div className="screen-inner">
               <SlideView slide={slide} results={view.results} answered={view.answered} of={view.of} typing={view.typing} step={view.step}
@@ -100,7 +118,7 @@ function Stage({ desk, view, online, refused, send }: { desk: PresenterDesk; vie
 
       {!online && <p className="offline" role="alert">{t.offline}</p>}
       {online && refused && <p className="offline" role="alert">{t.refused}</p>}
-      <footer className="controls" title={t.keys}>
+      <footer className="controls" title={t.keys} onClick={letGo}>
         <button type="button" className="btn quiet icon" disabled={index < 0} aria-label={index === 0 ? t.lobby : t.previous} title={index === 0 ? t.lobby : t.previous} onClick={() => turn(-1)}><Arrow back /></button>
         <span className="position">{index < 0 ? t.lobby : `${n(index + 1)} / ${n(total)}`}</span>
         {index < 0

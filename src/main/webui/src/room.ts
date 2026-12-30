@@ -16,6 +16,13 @@ export type Send<Message> = (message: Message) => boolean;
 const FINAL = new Set(['no-session', 'not-presenter', 'invited-only']);
 const SHOWN_MS = 6000;
 
+/** Calls `again` whenever a lost connection is back, after the greeting. */
+export function useReconnect(online: boolean, again: () => void) {
+  const latest = useRef(again);
+  useEffect(() => { latest.current = again; });
+  useEffect(() => { if (online) latest.current(); }, [online]);
+}
+
 /** Keeps a socket to one session open. `hello` is sent again after every reconnect. A `problem` goes away by itself, unless it is final. */
 export function useRoom<View, Message>(code: string | undefined, hello: Hello | null) {
   const [view, setView] = useState<View | null>(null);
