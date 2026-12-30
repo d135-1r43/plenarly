@@ -1,9 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const FINAL = new Set(['no-session', 'not-presenter', 'invited-only']);
+/** What browsers may send; see ClientMessage and Rooms on the server. */
+export type Hello = { t: 'join'; participant: string; ticket?: string } | { t: 'present'; key: string };
+/** `asked` is the number that came with the slide. Without it the server refuses the answer. */
+type Answer = { t: 'answer'; slide: string; asked: number } & (
+  { picks: number[] } | { ratings: (number | null)[] } | { text: string } | { ballot: number[]; ideas?: number[] });
+export type FromAudience = Answer | { t: 'typing'; slide: string; on: boolean } | { t: 'ask'; text: string } | { t: 'vote'; id: number; on: boolean };
+export type FromPresenter =
+  | { t: 'go'; index: number } | { t: 'next' } | { t: 'step'; slide: string; index: number } | { t: 'reveal' | 'qa'; on: boolean }
+  | { t: 'mark'; id: number; state: 'OPEN' | 'ANSWERED' | 'HIDDEN' } | { t: 'hide-text'; id: number } | { t: 'hide-word'; slide: string; text: string }
+  | { t: 'end' } | { t: 'bots'; count: number };
+/** False when there is no connection. */
+export type Send<Message> = (message: Message) => boolean;
 
-/** Keeps a socket to one session open. `hello` is sent again after every reconnect. */
-export function useRoom<View>(code: string | undefined, hello: object | null) {
+const FINAL = new Set(['no-session', 'not-presenter', 'invited-only']);
+const SHOWN_MS = 6000;
+
+/** Keeps a socket to one session open. `hello` is sent again after every reconnect. A `problem` goes away by itself, unless it is final. */
+export function useRoom<View, Message>(code: string | undefined, hello: Hello | null) {
   const [view, setView] = useState<View | null>(null);
   /** `n` tells two equal problems in a row apart. */
   const [problem, setProblem] = useState<{ reason: string; n: number } | null>(null);
@@ -58,12 +72,17 @@ export function useRoom<View>(code: string | undefined, hello: object | null) {
     };
   }, [code, greeting]);
 
-  const send = useCallback((message: object) => {
+  useEffect(() => {
+    if (!problem || FINAL.has(problem.reason)) return;
+    const id = setTimeout(() => setProblem(null), SHOWN_MS);
+    return () => clearTimeout(id);
+  }, [problem]);
+
+  const send: Send<Message> = useCallback((message) => {
     if (socket.current?.readyState !== WebSocket.OPEN) return false;
     socket.current.send(JSON.stringify(message));
     return true;
   }, []);
-  const dismiss = useCallback(() => setProblem(null), []);
 
-  return { view, problem, dismiss, ended, online, send };
+  return { view, problem, ended, online, send };
 }

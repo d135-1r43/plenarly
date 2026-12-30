@@ -108,6 +108,8 @@ class LiveEditTest {
         // Sent from the old list, this would have gone to Ada instead of Bo
         guest.send(pick(before, 1));
         guest.refused("changed");
+        guest.send(pick(after, 1).putNull("asked"));
+        guest.refused("bad-message");
         guest.send(pick(after, 2));
         JsonObject counted = stage.await(m -> m.getLong("answered") == 1);
         assertEquals(new JsonArray().add(0).add(0).add(1), counted.getJsonObject("results").getJsonArray("counts"));

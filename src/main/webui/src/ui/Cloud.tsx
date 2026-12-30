@@ -89,6 +89,8 @@ export function Cloud({ words, title, children }: { words: Word[]; title: (w: Wo
     colours.current.set(id, used.indexOf(Math.min(...used)));
   }
 
+  // `key` stands for the words, which are a new list with every message
+  // oxlint-disable-next-line react/exhaustive-deps
   const places = useMemo(() => (aspect && fontFor !== null ? pack(words, aspect) : []), [key, aspect, fontFor]);
   const most = words[0]?.count;
   return (

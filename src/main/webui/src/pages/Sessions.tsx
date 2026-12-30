@@ -10,7 +10,7 @@ export default function Sessions() {
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [doomed, setDoomed] = useState<SessionSummary | null>(null);
   const load = async () => setSessions(await api.sessions());
-  useEffect(() => { attempt(t.failed.load, load); }, []);
+  useEffect(() => { attempt(t.failed.load, async () => setSessions(await api.sessions())); }, [attempt, t.failed.load]);
 
   return (
     <Desk>

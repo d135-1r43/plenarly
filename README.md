@@ -63,6 +63,7 @@ delete that folder to start over. Keycloak's admin console is at <http://localho
 
 ```bash
 ./mvnw test   # starts its own throwaway Postgres, needs no Keycloak
+npm --prefix src/main/webui run check   # types, linter and tests of the frontend; every build runs it too
 ```
 
 To be several participants on one computer, use private windows: a browser counts as one person per session.

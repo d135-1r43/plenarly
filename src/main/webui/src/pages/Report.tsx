@@ -20,7 +20,7 @@ export default function Report() {
         else throw e;
       }
     });
-  }, [id]);
+  }, [id, attempt, sessions.failed.load]);
 
   return (
     <Desk>

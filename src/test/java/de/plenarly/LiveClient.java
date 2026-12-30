@@ -3,7 +3,9 @@ package de.plenarly;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.net.URI;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
@@ -16,26 +18,42 @@ import io.vertx.core.json.JsonObject;
 class LiveClient {
     final BlockingQueue<JsonObject> inbox = new LinkedBlockingQueue<>();
     final WebSocketClientConnection socket;
+    /** What came with each slide, by its id. Browsers send it back with the answer. */
+    private final Map<String, Integer> asked = new ConcurrentHashMap<>();
 
     LiveClient(URI base, String code, JsonObject hello) {
         socket = BasicWebSocketConnector.create().baseUri(base).path("/ws/" + code)
-                .onTextMessage((c, m) -> inbox.add(new JsonObject(m))).connectAndAwait();
+                .onTextMessage((c, m) -> receive(new JsonObject(m))).connectAndAwait();
         send(hello);
     }
 
-    void send(JsonObject m) {
+    private void receive(JsonObject m) {
+        if (m.getInteger("asked") != null) {
+            asked.put(m.getJsonObject("slide").getString("id"), m.getInteger("asked"));
+        }
+        inbox.add(m);
+    }
+
+    /** Answers get the number of the slide unless they already say something about it. */
+    void send(JsonObject message) {
+        JsonObject m = message.copy();
+        if ("answer".equals(m.getString("t")) && !m.containsKey("asked")) {
+            m.put("asked", asked.get(m.getString("slide")));
+        }
         socket.sendTextAndAwait(m.encode());
     }
 
     JsonObject await(Predicate<JsonObject> wanted) throws InterruptedException {
+        JsonObject last = null;
         long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (System.nanoTime() < end) {
             JsonObject m = inbox.poll(100, TimeUnit.MILLISECONDS);
             if (m != null && wanted.test(m)) {
                 return m;
             }
+            last = m != null ? m : last;
         }
-        throw new AssertionError("Expected message never came");
+        throw new AssertionError("Expected message never came. The last other one: " + last);
     }
 
     JsonObject on(String slide) throws InterruptedException {

@@ -1,5 +1,7 @@
+import type { FromPresenter, Send } from '../room';
+
 /** Development only: fills the room with bots that answer every slide. The server has none in production. */
-export function Bots({ send }: { send: (m: object) => boolean }) {
+export function Bots({ send }: { send: Send<FromPresenter> }) {
   return (
     <details className="bots">
       <summary className="btn quiet">Bots</summary>

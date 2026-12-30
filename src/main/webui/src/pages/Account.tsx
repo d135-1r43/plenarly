@@ -8,7 +8,7 @@ export default function Account() {
   const { t: { account: t, language } } = useLanguage();
   const { problem, attempt } = useAttempt();
   const [me, setMe] = useState<Me | null>(null);
-  useEffect(() => { attempt(t.failed, async () => setMe(await api.me())); }, []);
+  useEffect(() => { attempt(t.failed, async () => setMe(await api.me())); }, [attempt, t.failed]);
 
   return (
     <Desk>

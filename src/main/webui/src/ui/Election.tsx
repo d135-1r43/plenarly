@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { candidates, type Results, type Slide } from '../api';
 import { useLanguage } from '../i18n';
 
@@ -21,15 +21,16 @@ function ballotOf(slide: Slide) {
 /** Makes the text smaller until everything fits. Where the height is free, as in the report, nothing shrinks. */
 export function useFit(on = true) {
   const box = useRef<HTMLDivElement>(null);
-  const fit = () => {
+  const fit = useCallback(() => {
     const el = box.current;
     if (!el) return;
     if (!on) return void el.style.removeProperty('font-size');
     let size = 1.2;
     do el.style.fontSize = `${size}em`; while (el.scrollHeight > el.clientHeight + 1 && (size *= 0.94) > 0.25);
-  };
-  useLayoutEffect(fit);
-  useEffect(() => { document.fonts.ready.then(fit); }, []);
+  }, [on]);
+  // After every render, because anything may have changed the text
+  useLayoutEffect(() => fit());
+  useEffect(() => { document.fonts.ready.then(fit); }, [fit]);
   return box;
 }
 

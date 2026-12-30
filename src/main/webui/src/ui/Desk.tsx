@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { api, ApiError, signInAgain, LOGOUT, type Me } from '../api';
 import { useLanguage } from '../i18n';
@@ -66,7 +66,7 @@ export const wasSignedIn = () => localStorage.getItem(KEY) === 'yes';
 export function useAttempt() {
   const { t } = useLanguage();
   const [problem, setProblem] = useState('');
-  async function attempt(what: string, work: () => Promise<unknown>) {
+  const attempt = useCallback(async (what: string, work: () => Promise<unknown>) => {
     setProblem('');
     try {
       await work();
@@ -74,7 +74,7 @@ export function useAttempt() {
       if (e instanceof ApiError && e.signedOut) signInAgain();
       else setProblem(`${what} ${t.retry}`);
     }
-  }
+  }, [t]);
   return { problem, attempt };
 }
 
