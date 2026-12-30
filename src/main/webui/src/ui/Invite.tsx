@@ -36,10 +36,11 @@ export function OpenSession({ onOpen, onClose }: { onOpen: (emails?: string[]) =
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [allowed, setAllowed] = useState<{ available: boolean; left: number } | null>(null);
+  const [unknown, setUnknown] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
-    api.allowance().then(setAllowed, () => {});
+    api.allowance().then(setAllowed, () => setUnknown(true));
   }, []);
   const { emails } = useMemo(() => addressesIn(text), [text]);
   const left = allowed?.left ?? 0;
@@ -55,7 +56,7 @@ export function OpenSession({ onOpen, onClose }: { onOpen: (emails?: string[]) =
         <h2 id="open-title">{invite.who}</h2>
         <div className="access">
           <label><input type="radio" name="who" checked={!only} onChange={() => setOnly(false)} /><span><strong>{invite.everybody}</strong>{invite.everybodyText}</span></label>
-          <label><input type="radio" name="who" checked={only} disabled={!allowed?.available} onChange={() => setOnly(true)} /><span><strong>{invite.only}</strong>{allowed && !allowed.available ? invite.unavailable : invite.onlyText}</span></label>
+          <label><input type="radio" name="who" checked={only} disabled={!allowed?.available} onChange={() => setOnly(true)} /><span><strong>{invite.only}</strong>{unknown ? `${t.loadFailed} ${t.retry}` : allowed && !allowed.available ? invite.unavailable : invite.onlyText}</span></label>
         </div>
         {only && <Addresses text={text} onChange={setText} left={left} />}
         <Problem>{problem}</Problem>

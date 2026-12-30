@@ -91,6 +91,10 @@ public class DeckResource {
     public Full update(Long id, @Valid @NotNull Draft draft) {
         Deck deck = Deck.owned(id, user.id());
         if (!Integer.valueOf(deck.version).equals(draft.version())) {
+            // Saved before, but the answer got lost on the way to the editor
+            if (deck.title.equals(draft.title().strip()) && deck.slides.equals(draft.slides())) {
+                return Full.of(deck);
+            }
             throw new ClientErrorException("This presentation was changed somewhere else", Status.CONFLICT);
         }
         return Full.of(store(deck, draft.title(), draft.slides()));

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { imageUrl, randomId, STEPS, type AudienceView, type Slide } from '../api';
 import { useLanguage } from '../i18n';
-import { useRoom, type FromAudience, type Send } from '../room';
+import { useReconnect, useRoom, type FromAudience, type Send } from '../room';
 import { Logo } from '../ui/Desk';
 import { Ballot } from '../ui/Election';
 import { COLLECT, IdeaBallot } from '../ui/Ideas';
@@ -81,9 +81,12 @@ export default function Attend() {
         {!online && <p className="notice" role="alert">{t.offline}</p>}
         {problem && <p className="notice" role="alert">{t.problems[problem.reason] ?? t.problems.other}</p>}
         {view.turnout && <p className="turnoutline">{t.present(view.turnout.people, view.turnout.invited)}{view.slide && view.slide.kind !== 'CONTENT' && <strong>{slide.turnout(view.turnout.answered, view.turnout.invited)}</strong>}</p>}
-        {tab === 'questions' ? <Ask view={view} send={send} />
-          : view.slide ? <Respond key={`${view.slide.id} ${view.asked} ${view.step}`} slide={view.slide} step={view.step} ideas={view.ideas ?? []} asked={view.asked!} changed={changed} mine={view.mine!} closed={view.closed} send={send} />
+        {/* Both stay, so that nobody loses what they have entered by looking at the other */}
+        <div className="panel" hidden={tab !== 'slide'}>
+          {view.slide ? <Respond key={`${view.slide.id} ${view.asked} ${view.step}`} slide={view.slide} step={view.step} ideas={view.ideas ?? []} asked={view.asked!} changed={changed} mine={view.mine!} closed={view.closed} online={online} refused={problem?.n ?? 0} send={send} />
           : <div className="message"><h1>{t.waiting}</h1><p>{t.waitingText}</p></div>}
+        </div>
+        <div className="panel" hidden={tab !== 'questions'}><Ask view={view} send={send} /></div>
       </main>
       <LegalLinks />
       <nav className="tabs">
@@ -96,7 +99,7 @@ export default function Attend() {
 
 type Mine = NonNullable<AudienceView['mine']>;
 
-function Respond({ slide, step, ideas, asked, changed, mine, closed, send }: { slide: Slide; step: number; ideas: NonNullable<AudienceView['ideas']>; asked: number; changed: boolean; mine: Mine; closed: boolean; send: SendAnswer }) {
+function Respond({ slide, step, ideas, asked, changed, mine, closed, online, refused, send }: { slide: Slide; step: number; ideas: NonNullable<AudienceView['ideas']>; asked: number; changed: boolean; mine: Mine; closed: boolean; online: boolean; refused: number; send: SendAnswer }) {
   const { t: { attend: t } } = useLanguage();
   return (
     <article className="respond">
@@ -105,7 +108,7 @@ function Respond({ slide, step, ideas, asked, changed, mine, closed, send }: { s
       {slide.title && <h1>{slide.title}</h1>}
       {slide.text && <p className="slide-body">{slide.text}</p>}
       {slide.kind === 'CONTENT' && !slide.title && !slide.text && <p>{t.look}</p>}
-      {slide.kind === 'CHOICE' && <Pick slide={slide} asked={asked} mine={mine.picks} send={send} />}
+      {slide.kind === 'CHOICE' && <Pick slide={slide} asked={asked} mine={mine.picks} online={online} refused={refused} send={send} />}
       {slide.kind === 'SCALE' && <Rate slide={slide} asked={asked} mine={mine.ratings} send={send} />}
       {slide.kind === 'ELECTION' && <Ballot slide={slide} mine={mine.ballot} closed={closed} send={(ballot) => send({ t: 'answer', slide: slide.id, asked, ballot })}>{(sent) => <Received when={sent} />}</Ballot>}
       {slide.kind === 'WORDS' && <Write slide={slide} asked={asked} mine={mine.texts} send={send} max={3} />}
@@ -117,11 +120,14 @@ function Respond({ slide, step, ideas, asked, changed, mine, closed, send }: { s
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function Pick({ slide, asked, mine, send }: { slide: Slide; asked: number; mine: number[]; send: SendAnswer }) {
+function Pick({ slide, asked, mine, online, refused, send }: { slide: Slide; asked: number; mine: number[]; online: boolean; refused: number; send: SendAnswer }) {
   const { t: { attend: t } } = useLanguage();
   const [picks, setPicks] = useState(mine);
   const confirmed = JSON.stringify(mine);
   useEffect(() => setPicks(JSON.parse(confirmed)), [confirmed]);
+  // Without a button nobody could send a single choice again
+  useEffect(() => { if (refused && !slide.multiple) setPicks(JSON.parse(confirmed)); }, [refused, slide.multiple, confirmed]);
+  useReconnect(online, () => { if (!slide.multiple && picks.length && !same(picks, mine)) submit(picks); });
   const submit = (next: number[]) => send({ t: 'answer', slide: slide.id, asked, picks: next });
   function toggle(i: number) {
     const next = slide.multiple ? (picks.includes(i) ? picks.filter((p) => p !== i) : [...picks, i].sort((a, b) => a - b)) : [i];

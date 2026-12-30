@@ -44,6 +44,8 @@ export function useShuffle<T extends HTMLElement>() {
   const places = useRef(new WeakMap<Element, number>());
   useLayoutEffect(() => {
     for (const entry of list.current?.children ?? []) {
+      // Hidden lists have no places
+      if (!(entry as HTMLElement).offsetParent) continue;
       const top = (entry as HTMLElement).offsetTop;
       const before = places.current.get(entry);
       places.current.set(entry, top);
