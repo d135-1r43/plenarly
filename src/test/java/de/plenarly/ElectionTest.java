@@ -5,6 +5,8 @@ import static de.plenarly.Api.deck;
 import static de.plenarly.Api.slide;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -78,6 +80,10 @@ class ElectionTest {
         late.socket.closeAndAwait();
         stage.await(m -> m.getInteger("people") == 2 && m.getInteger("of") == 3);
 
+        String path = "/api/sessions/" + session.getLong("id");
+        as("alice").get(path + "/results").then().body("slides[0].results", nullValue()).body("slides[0].answered", is(3));
+        as("alice").get(path + "/results.csv?lang=de").then().statusCode(200).body(not(containsString("\"Wahl\"")));
+
         JsonObject reveal = new JsonObject().put("t", "reveal").put("on", true);
         stage.send(reveal);
         JsonObject results = stage.await(m -> m.getBoolean("revealed")).getJsonObject("results");
@@ -88,7 +94,6 @@ class ElectionTest {
         bo.send(ballot(0, 0, 2));
         bo.refused("closed");
 
-        String path = "/api/sessions/" + session.getLong("id");
         as("alice").get(path + "/results").then().body("slides[0].results.counts", is(List.of(3, 0, 1)));
         as("alice").get(path + "/results.csv?lang=de").then().statusCode(200).body(containsString("\"Wahl\"")).body(containsString("\"Enthaltung\""));
     }
@@ -116,5 +121,18 @@ class ElectionTest {
         int id = Api.create("alice", deck("Club", simple));
         as("alice").get("/api/decks").then().body("find { it.id == " + id + " }.ready", is(true));
         as("alice").body(deck("Club", board(true).put("votes", 0)).encode()).post("/api/decks").then().statusCode(400);
+    }
+
+    @Test
+    void theEndMakesHiddenResultsKnown() throws Exception {
+        JsonObject session = Api.open("alice", deck("Club", board(true)));
+        LiveClient stage = stage(session);
+        voter(session).send(ballot(1, 0, 0));
+        stage.await(m -> m.getLong("answered") == 1);
+        stage.send(new JsonObject().put("t", "end"));
+        stage.await(m -> "ended".equals(m.getString("t")));
+        String path = "/api/sessions/" + session.getLong("id");
+        as("alice").get(path + "/results").then().body("slides[0].results.counts", is(List.of(1, 0, 0)));
+        as("alice").get(path + "/results.csv?lang=de").then().body(containsString("\"Wahl\""));
     }
 }

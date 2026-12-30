@@ -108,7 +108,8 @@ public class SessionResource {
     public record Edit(@NotNull @Size(max = 100) Set<@NotNull String> discard) {
     }
 
-    public record SlideResults(Slide slide, Results results) {
+    /** While the session runs, {@code results} are missing as long as they are hidden, and {@code step} is where the slide is. */
+    public record SlideResults(Slide slide, Results results, long answered, Integer step) {
     }
 
     public record Asked(String text, int votes, Question.State state) {
@@ -258,16 +259,32 @@ public class SessionResource {
         Map<String, List<Answer>> bySlide = answers.stream().collect(Collectors.groupingBy(a -> a.slideId));
         return new Report(s.id, s.title, s.endedAt == null, s.startedAt, s.endedAt,
                 answers.stream().map(a -> a.participant).distinct().count(), s.invited,
-                s.slides.stream().map(slide -> new SlideResults(slide, Results.of(slide, bySlide.getOrDefault(slide.id(), List.of())))).toList(),
+                s.slides.stream().map(slide -> slideResults(s, slide, bySlide.getOrDefault(slide.id(), List.of()))).toList(),
                 store.questions(id).stream().map(q -> new Asked(q.question().text, q.voters().size(), q.question().state)).toList());
     }
 
+    private static SlideResults slideResults(LiveSession s, Slide slide, List<Answer> answers) {
+        if (s.endedAt != null) {
+            Results results = Results.of(slide, answers);
+            return new SlideResults(slide, results, results.people(), null);
+        }
+        Results results = Results.of(slide, answers, s.step(slide));
+        return new SlideResults(slide, s.resultsVisible(slide) ? results : null, results.people(), s.step(slide));
+    }
+
+    /** With invited people only after the end: comparing two of these files would tell who voted when, and what else they chose. */
     @GET
     @Path("/{id}/results.csv")
     @Produces("text/csv; charset=utf-8")
     public Response csv(Long id, @RestQuery String lang) {
         LiveSession s = LiveSession.owned(id, user.id());
-        String csv = CsvExport.write(s, Answer.list("sessionId = ?1 order by id", id), store.questions(id), "de".equals(lang));
+        if (s.invited != null && s.endedAt == null) {
+            throw new ClientErrorException("Only after the session", Status.CONFLICT);
+        }
+        Map<String, Slide> slides = s.slides.stream().collect(Collectors.toMap(Slide::id, slide -> slide));
+        List<Answer> answers = Answer.<Answer> list("sessionId = ?1 order by id", id).stream()
+                .filter(a -> slides.containsKey(a.slideId) && s.known(slides.get(a.slideId), a)).toList();
+        String csv = CsvExport.write(s, answers, store.questions(id), "de".equals(lang));
         return Response.ok(csv).header("Content-Disposition", "attachment; filename=\"plenarly-" + s.code + ".csv\"").build();
     }
 

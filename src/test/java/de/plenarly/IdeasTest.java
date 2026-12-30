@@ -6,6 +6,8 @@ import static de.plenarly.Api.slide;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -139,6 +141,9 @@ class IdeasTest {
         bo.send(vote(voting, 0, 0)); // abstains
         JsonObject open = stage.await(m -> m.getInteger("step") == 1 && m.getLong("answered") == 2);
         assertNull(open.getJsonObject("results").getValue("counts"));
+        // Nor does the report say how the vote is going
+        as("alice").get(path("/results")).then().body("slides[0].results.counts", nullValue()).body("slides[0].results.entries.size()", is(2));
+        as("alice").get(path("/results.csv?lang=de")).then().body(containsString("\"Lights\";\"\"")).body(not(containsString("\"Lights\";\"2\"")));
 
         ada.await(m -> new JsonArray().add(2).add(1).equals(m.getJsonObject("mine").getJsonArray("ballot")));
         stage.send(next());

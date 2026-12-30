@@ -54,7 +54,8 @@ export interface Past { slide: string; title: string; people: number; votable: b
 export interface Changes { pending: boolean; past: Past[] }
 export interface Report {
   id: number; title: string; running: boolean; startedAt: string; endedAt: string | null; people: number; invited: number | null;
-  slides: { slide: Slide; results: Results }[]; questions: { text: string; votes: number; state: 'OPEN' | 'ANSWERED' | 'HIDDEN' }[];
+  /** While it runs, hidden `results` are null, and `step` says where the slide is. */
+  slides: { slide: Slide; results: Results | null; answered: number; step: number | null }[]; questions: { text: string; votes: number; state: 'OPEN' | 'ANSWERED' | 'HIDDEN' }[];
 }
 
 /** Who runs this installation; see LegalConfig on the server. */

@@ -35,12 +35,13 @@ export default function Report() {
                 <p>{when(data.startedAt)}, {data.invited === null ? t.tookPart(data.people) : t.turnout(data.people, data.invited)}</p>
               </div>
               {data.running && <Link className="btn primary" to={`/present/${data.id}`}>{sessions.resume}</Link>}
-              <a className="btn" href={csvUrl(data.id)} download>{t.csv}</a>
+              {!(data.running && data.invited !== null) && <a className="btn" href={csvUrl(data.id)} download>{t.csv}</a>}
             </div>
-            {data.slides.filter((s) => s.slide.kind !== 'CONTENT').map(({ slide, results }) => (
+            {data.running && <p className="notice calm">{data.invited === null ? t.soFar : t.soFarInvited}</p>}
+            {data.slides.filter((s) => s.slide.kind !== 'CONTENT').map(({ slide, results, answered, step }) => (
               <section key={slide.id} className="reported">
                 <p className="where">{t.slide(data.slides.findIndex((s) => s.slide.id === slide.id) + 1)}</p>
-                <SlideView slide={{ ...slide, image: null }} results={results} of={data.invited} whole />
+                <SlideView slide={{ ...slide, image: null }} results={results} answered={answered} step={step ?? undefined} of={data.invited} whole />
               </section>
             ))}
             <section className="reported">
