@@ -321,7 +321,7 @@ public class Rooms {
 
     /** Whether people write something at this point. */
     static boolean takesText(Slide slide, int step) {
-        return switch (slide.kind()) {
+        return slide.complete() && switch (slide.kind()) {
             case WORDS, OPEN -> true;
             case IDEAS -> step == LiveSession.COLLECT;
             default -> false;

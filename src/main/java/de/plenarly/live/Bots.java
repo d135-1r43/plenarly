@@ -110,7 +110,7 @@ class Bots {
         Queue<Bot> bots = audiences.get(session);
         SessionStore.Snapshot now = bots == null ? null : store.snapshot(session);
         Slide slide = now == null ? null : now.session().slide();
-        if (slide == null || slide.kind() == Slide.Kind.CONTENT || now.session().closed(slide)) {
+        if (slide == null || slide.kind() == Slide.Kind.CONTENT || !slide.complete() || now.session().closed(slide)) {
             return;
         }
         // An edited question is a new one

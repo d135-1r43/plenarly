@@ -11,7 +11,7 @@ const MOST = 500;
 
 export default function Decks() {
   const go = useNavigate();
-  const { t: { decks: t, nav }, n, when } = useLanguage();
+  const { t: { decks: t, nav, editor }, n, when } = useLanguage();
   useTitle(nav.decks);
   const { problem, attempt } = useAttempt();
   const [decks, setDecks] = useState<DeckSummary[] | null>(null);
@@ -53,7 +53,7 @@ export default function Decks() {
                     <td className="rowactions">
                       <button type="button" className="btn" disabled={full} aria-label={`${t.duplicate}: ${title}`} onClick={() => attempt(t.failed.duplicate, async () => { await api.copyDeck(d.id); await load(); })}>{t.duplicate}</button>
                       <button type="button" className="btn" aria-label={`${t.remove}: ${title}`} onClick={() => setDoomed(d)}>{t.remove}</button>
-                      <button type="button" className="btn primary" disabled={!d.ready} title={d.ready ? undefined : t.finishFirst} aria-label={`${t.present}: ${title}`}
+                      <button type="button" className="btn primary" disabled={!d.slideCount} title={d.slideCount ? undefined : editor.empty} aria-label={`${t.present}: ${title}`}
                         onClick={() => setOpening(d)}>{t.present}</button>
                     </td>
                   </tr>
@@ -63,7 +63,7 @@ export default function Decks() {
           </table>
         )}
       </div>
-      {opening && <OpenSession onClose={() => setOpening(null)} onOpen={async (emails) => go(`/present/${(await api.open(opening.id, emails)).id}`)} />}
+      {opening && <OpenSession unfinished={!opening.ready} onClose={() => setOpening(null)} onOpen={async (emails) => go(`/present/${(await api.open(opening.id, emails)).id}`)} />}
       {doomed && (
         <Confirm title={t.sure(doomed.title || t.untitled)} text={t.sureText} action={t.remove} onClose={() => setDoomed(null)}
           onConfirm={() => attempt(t.failed.remove, async () => { await api.deleteDeck(doomed.id); await load(); })} />

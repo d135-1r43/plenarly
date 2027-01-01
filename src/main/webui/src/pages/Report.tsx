@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, ApiError, csvUrl, type Report as Data } from '../api';
+import { api, ApiError, complete, csvUrl, type Report as Data } from '../api';
 import { useLanguage } from '../i18n';
 import { Desk, Problem, useAttempt } from '../ui/Desk';
 import { SlideView } from '../ui/SlideView';
@@ -40,7 +40,7 @@ export default function Report() {
               {!(data.running && data.invited !== null) && <a className="btn" href={csvUrl(data.id)} download>{t.csv}</a>}
             </div>
             {data.running && <p className="notice calm">{data.invited === null ? t.soFar : t.soFarInvited}</p>}
-            {data.slides.filter((s) => s.slide.kind !== 'CONTENT').map(({ slide, results, answered, step }) => (
+            {data.slides.filter((s) => s.slide.kind !== 'CONTENT' && complete(s.slide)).map(({ slide, results, answered, step }) => (
               <section key={slide.id} className="reported">
                 <p className="where">{t.slide(data.slides.findIndex((s) => s.slide.id === slide.id) + 1)}</p>
                 <SlideView slide={{ ...slide, image: null }} results={results} answered={answered} step={step ?? undefined} of={data.invited} whole />

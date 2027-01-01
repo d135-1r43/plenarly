@@ -116,12 +116,45 @@ class LiveEditTest {
     }
 
     @Test
-    void onlyRunningSessionsOfOnesOwnWithFinishedSlidesChange() {
+    void candidatesCanComeInWhileTheElectionIsOnTheScreen() throws Exception {
+        JsonObject board = slide("board", "ELECTION", "Board").put("hideResults", true).put("lists", new JsonArray());
+        JsonObject audit = slide("audit", "ELECTION", "Auditors").put("lists", new JsonArray());
+        start(board, audit, slide("ideas", "IDEAS", ""));
+        stage.send(go(2));
+        guest.on("ideas");
+        // No steps to go through yet
+        stage.send(new JsonObject().put("t", "step").put("slide", "ideas").put("index", 1));
+        stage.send(go(0));
+        JsonObject before = guest.on("board");
+        guest.send(ballot(before));
+        guest.refused("bad-message");
+        // Would close the election before it began
+        stage.send(new JsonObject().put("t", "reveal").put("on", true));
+        as("alice").get(path("/changes")).then().body("past", empty());
+
+        // The other election is still unfinished, and nothing has to be given up
+        JsonObject people = new JsonObject().put("name", "").put("candidates", new JsonArray().add("Ada").add("Bo"));
+        save(board.copy().put("lists", new JsonArray().add(people)), audit, slide("ideas", "IDEAS", "Ideas?"));
+        bringIn().statusCode(200).body("refused", empty());
+        JsonObject after = guest.await(m -> m.getJsonObject("slide") != null && !m.getJsonObject("slide").getJsonArray("lists").isEmpty());
+        assertEquals(false, after.getBoolean("closed"));
+        guest.send(ballot(after, 0, 1));
+        stage.await(m -> m.getLong("answered") == 1);
+        as("alice").get(path("/changes")).then().body("past.slide", is(List.of("board")));
+        stage.send(go(2));
+        assertEquals(0, guest.on("ideas").getInteger("step"));
+    }
+
+    private static JsonObject ballot(JsonObject view, Integer... votes) {
+        return new JsonObject().put("t", "answer").put("slide", view.getJsonObject("slide").getString("id")).put("asked", view.getInteger("asked"))
+                .put("ballot", new JsonArray(List.of(votes)));
+    }
+
+    @Test
+    void onlyRunningSessionsOfOnesOwnChangeAndNeverToNothing() {
         start(slide("a", "CONTENT", "A"));
         as("bob").body("{\"discard\":[]}").post(path("/changes")).then().statusCode(404);
         as("bob").get(path("/changes")).then().statusCode(404);
-        save(slide("a", "CONTENT", "A"), slide("b", "CHOICE", "Half", "A"));
-        bringIn().statusCode(409);
         save();
         bringIn().statusCode(409);
         as("alice").post(path("/end")).then().statusCode(204);

@@ -25,6 +25,8 @@ interface Props {
   step?: number;
   /** Shows everything, however long it gets. */
   whole?: boolean;
+  /** Still being written, so there is nothing to answer yet. */
+  waiting?: boolean;
   /** Lets the presenter take a word or an answer off the screen. */
   onHide?: (what: { id: number } | { word: string }) => void;
 }
@@ -32,21 +34,22 @@ interface Props {
 const EMPTY: Results = { people: 0, counts: null, ratings: null, words: null, entries: null, abstained: null };
 
 /** One slide the way the room sees it. All sizes follow the font size of the surrounding `.screen` or page. */
-export function SlideView({ slide, results, answered, of, typing = 0, step = results?.counts ? RANKING : COLLECT, whole, onHide }: Props) {
+export function SlideView({ slide, results, answered, of, typing = 0, step = results?.counts ? RANKING : COLLECT, whole, waiting, onHide }: Props) {
   const { t: { slide: t } } = useLanguage();
-  const asks = slide.kind !== 'CONTENT';
-  const ideas = slide.kind === 'IDEAS';
+  const asks = slide.kind !== 'CONTENT' && !waiting;
+  const ideas = slide.kind === 'IDEAS' && !waiting;
   const voting = ideas && step !== COLLECT;
   const people = results?.people ?? answered ?? 0;
   const text = useRef<HTMLDivElement>(null);
   return (
     <article className={`slide is-${slide.kind.toLowerCase()} ${slide.image ? 'has-image' : ''}`}>
       <Carry within={text} step={step}><div className="slide-text" ref={text}>
-        <h2 className={slide.title ? '' : 'faint'}>{slide.title || t.untitled}</h2>
+        <h2 className={slide.title ? '' : 'faint'}>{slide.title || (waiting ? t.preparing : t.untitled)}</h2>
         {ideas && !whole && <Steps step={step} />}
         {slide.text && <p className="slide-body">{slide.text}</p>}
+        {waiting && slide.title && <p className="concealed">{t.preparing}</p>}
         {voting && step !== RANKING && <Rules slide={slide} />}
-        {voting && step === RANKING && results ? <Ranking results={results} all={whole} /> : slide.kind === 'ELECTION' ? <Tally slide={slide} results={results} /> : asks && (results ? <Chart slide={slide} results={results} of={of} typing={typing} voting={voting} whole={whole} onHide={onHide} /> : <p className="concealed">{t.hidden}</p>)}
+        {voting && step === RANKING && results ? <Ranking results={results} all={whole} /> : slide.kind === 'ELECTION' && !waiting ? <Tally slide={slide} results={results} /> : asks && (results ? <Chart slide={slide} results={results} of={of} typing={typing} voting={voting} whole={whole} onHide={onHide} /> : <p className="concealed">{t.hidden}</p>)}
         {asks && !(results && slide.kind === 'CHOICE' && chartOf(slide) !== 'BARS' && of == null) && <p className="turnout">{slide.kind === 'CHOICE' && !slide.multiple ? t.votes(people, of) : slide.kind === 'ELECTION' || voting ? t.ballots(people, of) : t.answers(people, of)}{(slide.kind === 'ELECTION' || (voting && step === RANKING)) && <Cast results={results} />}{typing > 0 && <span className="typing">{t.typing(typing)}</span>}</p>}
       </div></Carry>
       {slide.image && <img src={imageUrl(slide.image)} alt="" />}

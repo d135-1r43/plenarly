@@ -126,7 +126,7 @@ public class SessionResource {
             requireInvitations();
         }
         Deck deck = Deck.owned(request.deckId(), user.id());
-        requireReady(deck);
+        requireSlides(deck);
         LiveSession s = store.open(user.id(), deck.id, deck.displayTitle(Wording.of(headers)), slides(deck),
                 request.emails());
         if (request.emails() != null) {
@@ -171,7 +171,7 @@ public class SessionResource {
     @Path("/{id}/changes")
     public Edited edit(Long id, @Valid @NotNull Edit request, @Context HttpHeaders headers) {
         Deck deck = source(requireRunning(id));
-        requireReady(deck);
+        requireSlides(deck);
         List<SessionStore.Past> refused = store.edit(id, deck.displayTitle(Wording.of(headers)), slides(deck), request.discard());
         rooms.edited(id);
         return new Edited(refused);
@@ -192,9 +192,10 @@ public class SessionResource {
         return Deck.owned(s.deckId, user.id());
     }
 
-    private static void requireReady(Deck deck) {
-        if (!deck.ready()) {
-            throw new ClientErrorException("This presentation still has incomplete slides", Status.CONFLICT);
+    /** Incomplete slides are fine: the presenter may only learn during the session who stands for election. */
+    private static void requireSlides(Deck deck) {
+        if (deck.slides.isEmpty()) {
+            throw new ClientErrorException("This presentation has no slides", Status.CONFLICT);
         }
     }
 

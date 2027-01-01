@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { api, ApiError, signInAgain, spaced, type PresenterDesk, type PresenterView } from '../api';
+import { api, ApiError, complete, signInAgain, spaced, type PresenterDesk, type PresenterView } from '../api';
 import { useLanguage } from '../i18n';
 import { useRoom, type FromPresenter, type Send } from '../room';
 import { Bots } from '../ui/Bots';
@@ -63,7 +63,8 @@ function Stage({ desk, view, online, refused, send }: { desk: PresenterDesk; vie
   const [inviting, setInviting] = useState(false);
   const idle = useIdle();
   const { index, total, slide } = view;
-  const steps = slide?.kind === 'IDEAS';
+  const waiting = !!slide && !complete(slide);
+  const steps = slide?.kind === 'IDEAS' && !waiting;
   const last = index >= total - 1 && !(steps && view.step < RANKING);
   // Quick key presses count from where the last one led, not from what the server has confirmed
   const target = useRef(index);
@@ -76,7 +77,7 @@ function Stage({ desk, view, online, refused, send }: { desk: PresenterDesk; vie
     if (back !== target.current && send({ t: 'go', index: back })) target.current = back;
   }, [send]);
   const toStep = (step: number) => send({ t: 'step', slide: slide!.id, index: step });
-  const reveal = useCallback(() => { if (slide?.hideResults && !(slide.kind === 'IDEAS' && view.step !== COLLECT)) send({ t: 'reveal', on: !view.revealed }); }, [send, slide, view.revealed, view.step]);
+  const reveal = useCallback(() => { if (slide?.hideResults && !waiting && !(slide.kind === 'IDEAS' && view.step !== COLLECT)) send({ t: 'reveal', on: !view.revealed }); }, [send, slide, waiting, view.revealed, view.step]);
 
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
@@ -110,7 +111,7 @@ function Stage({ desk, view, online, refused, send }: { desk: PresenterDesk; vie
       <div className="stagebody" onClick={letGo}>
         {slide
           ? <div className="screen" key={slide.id}><div className="screen-inner">
-              <SlideView slide={slide} results={view.results} answered={view.answered} of={view.of} typing={view.typing} step={view.step}
+              <SlideView slide={slide} results={view.results} answered={view.answered} of={view.of} typing={view.typing} step={view.step} waiting={waiting}
                 onHide={(what) => send('id' in what ? { t: 'hide-text', id: what.id } : { t: 'hide-word', slide: slide.id, text: what.word })} />
             </div></div>
           : view.invited !== null ? <InvitedLobby view={view} invited={view.invited} onInvite={() => setInviting(true)} />
@@ -128,9 +129,9 @@ function Stage({ desk, view, online, refused, send }: { desk: PresenterDesk; vie
           : <button type="button" className="btn quiet icon" disabled={last} aria-label={t.next} title={t.next} onClick={() => turn(1)}><Arrow /></button>}
         {steps && view.step < RANKING && <button type="button" className="btn call" onClick={() => toStep(view.step + 1)}>{view.step === COLLECT ? t.startVote : t.showRanking}</button>}
         {steps && view.step > COLLECT && <button type="button" className="btn quiet" onClick={() => toStep(view.step - 1)}>{view.step === VOTE ? t.collectMore : t.reopenVote}</button>}
-        {slide?.hideResults && slide.kind !== 'CONTENT' && !(steps && view.step !== COLLECT) && <button type="button" className={`btn ${view.revealed || steps ? 'quiet' : 'call'}`} onClick={reveal}>{slide.kind === 'ELECTION' ? (view.revealed ? t.reopenElection : t.closeElection) : view.revealed ? t.conceal : t.reveal}</button>}
+        {slide?.hideResults && !waiting && slide.kind !== 'CONTENT' && !(steps && view.step !== COLLECT) && <button type="button" className={`btn ${view.revealed || steps ? 'quiet' : 'call'}`} onClick={reveal}>{slide.kind === 'ELECTION' ? (view.revealed ? t.reopenElection : t.closeElection) : view.revealed ? t.conceal : t.reveal}</button>}
         <span className="gap" />
-        {desk.deckId !== null && <a className="btn quiet" href={`/decks/${desk.deckId}?live=${desk.id}`} target="plenarly-editor" title={t.editText}>{t.edit}</a>}
+        {desk.deckId !== null && <a className={`btn ${waiting ? 'call' : 'quiet'}`} href={`/decks/${desk.deckId}?live=${desk.id}${slide ? `&slide=${slide.id}` : ''}`} target="plenarly-editor" title={t.editText}>{t.edit}</a>}
         {import.meta.env.DEV && view.invited === null && <Bots send={send} />}
         <span className="position">{view.invited === null ? t.seated(view.people) : t.present(view.people, view.invited)}</span>
         <button type="button" className="btn quiet" aria-expanded={asking} onClick={() => setAsking(!asking)}>{t.questions}{open > 0 && <b className="badge" key={open}>{n(open)}</b>}</button>

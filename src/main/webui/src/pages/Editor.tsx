@@ -105,7 +105,7 @@ export default function Editor() {
   const { content, status, saved, trouble, again, change, flush, dirty } = useDeck(id);
   const { problem, attempt } = useAttempt();
   useTitle(content && (content.title || decks.untitled));
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState(() => new URLSearchParams(location.search).get('slide'));
   const [removed, setRemoved] = useState<{ slide: Slide; at: number } | null>(null);
   const [opening, setOpening] = useState(false);
   const live = useLive(Number(id), saved);
@@ -147,10 +147,10 @@ export default function Editor() {
         <input className="decktitle" aria-label={t.title} placeholder={decks.untitled} maxLength={100} value={content.title} onChange={(e) => change((c) => ({ ...c, title: e.target.value }))} />
         <span className="savestate" role="status">{status === 'saved' ? t.saved : status === 'saving' ? t.saving : t.unsaved}</span>
         {unfinished > 0 && <span className="tag">{t.unfinished(unfinished)}</span>}
-        <button type="button" className="btn primary" disabled={!slides.length || unfinished > 0 || status === 'conflict'} title={unfinished ? decks.finishFirst : undefined} onClick={present}>{decks.present}</button>
+        <button type="button" className="btn primary" disabled={!slides.length || status === 'conflict'} onClick={present}>{decks.present}</button>
       </div>
     )}>
-      {opening && <OpenSession onClose={() => setOpening(false)} onOpen={async (emails) => { await store(); go(`/present/${(await api.open(Number(id), emails)).id}`); }} />}
+      {opening && <OpenSession unfinished={unfinished > 0} onClose={() => setOpening(false)} onOpen={async (emails) => { await store(); go(`/present/${(await api.open(Number(id), emails)).id}`); }} />}
       <Leaving dirty={dirty} flush={flush} />
       <div className="editor">
         <nav className="rail" aria-label={t.slides}>
@@ -178,7 +178,7 @@ export default function Editor() {
 
         <div className="canvas">
           {status === 'conflict' && <p className="notice" role="alert">{t.conflict} <button type="button" className="btn" onClick={() => location.reload()}>{t.reload}</button></p>}
-          <LiveBar live={live} ready={slides.length > 0 && !unfinished && status !== 'conflict'} flush={flush} />
+          <LiveBar live={live} ready={slides.length > 0 && status !== 'conflict'} flush={flush} />
           <Problem>{problem}</Problem>
           {removed && (
             <p className="undo" role="status">{t.removed} <button type="button" className="btn" disabled={full} onClick={() => { insert(removed.slide, removed.at); setRemoved(null); }}>{t.undo}</button></p>

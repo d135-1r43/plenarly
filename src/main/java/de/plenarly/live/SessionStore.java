@@ -57,7 +57,7 @@ public class SessionStore {
     }
 
     /**
-     * A slide that was on the screen or has answers, and how many people gave one. {@code votable}: its answers would survive adding,
+     * A complete slide that was on the screen or has answers, and how many people gave one. Incomplete ones are still being written. {@code votable}: its answers would survive adding,
      * changing or removing the vote on them.
      */
     public record Past(String slide, String title, long people, boolean votable) {
@@ -142,7 +142,7 @@ public class SessionStore {
     void next(Long id) {
         LiveSession s = locked(id);
         Slide slide = s.slide();
-        if (slide != null && slide.kind() == Slide.Kind.IDEAS && s.step(slide) != LiveSession.RANKING) {
+        if (slide != null && slide.complete() && slide.kind() == Slide.Kind.IDEAS && s.step(slide) != LiveSession.RANKING) {
             s.step(slide, s.step(slide) + 1);
         } else if (s.slideIndex < s.slides.size() - 1) {
             s.slideIndex++;
@@ -156,7 +156,7 @@ public class SessionStore {
         LiveSession s = locked(id);
         Slide current = s.slide();
         require(step >= LiveSession.COLLECT && step <= LiveSession.RANKING);
-        if (current != null && current.id().equals(slide) && current.kind() == Slide.Kind.IDEAS) {
+        if (current != null && current.id().equals(slide) && current.complete() && current.kind() == Slide.Kind.IDEAS) {
             s.step(current, step);
         }
     }
@@ -164,7 +164,7 @@ public class SessionStore {
     @Transactional
     void reveal(Long id, boolean on) {
         LiveSession s = locked(id);
-        if (s.slide() != null) {
+        if (s.slide() != null && s.slide().complete()) {
             s.reveal(s.slide(), on);
         }
     }
@@ -222,7 +222,7 @@ public class SessionStore {
                 .collect(Collectors.toMap(Count::slide, c -> c));
         Count none = new Count(null, 0, 0);
         Set<String> shown = LiveSession.ids(s.shown);
-        return s.slides.stream().filter(slide -> slide == s.slide() || shown.contains(slide.id()) || counts.containsKey(slide.id()))
+        return s.slides.stream().filter(Slide::complete).filter(slide -> slide == s.slide() || shown.contains(slide.id()) || counts.containsKey(slide.id()))
                 .map(slide -> {
                     Count c = counts.getOrDefault(slide.id(), none);
                     return new Past(slide.id(), slide.title(), c.people(), slide.open() && c.votes() == 0);
@@ -306,6 +306,7 @@ public class SessionStore {
         if (m.asked() != slide.fingerprint()) {
             throw new Refused("changed");
         }
+        require(slide.complete());
         // One at a time per person: two devices with the same link could otherwise each leave an answer
         em.createNativeQuery("select cast(pg_advisory_xact_lock(hashtextextended(:who, 0)) as text)")
                 .setParameter("who", id + participant).getSingleResult();

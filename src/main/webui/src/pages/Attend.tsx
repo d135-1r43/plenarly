@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { imageUrl, randomId, STEPS, type AudienceView, type Slide } from '../api';
+import { complete, imageUrl, randomId, STEPS, type AudienceView, type Slide } from '../api';
 import { useLanguage } from '../i18n';
 import { useReconnect, useRoom, type FromAudience, type Send } from '../room';
 import { Logo } from '../ui/Desk';
@@ -50,9 +50,12 @@ export default function Attend() {
   }, []);
   useEffect(() => { scrollTo(0, 0); }, [view?.slide?.id, view?.step]);
   // The presenter changed the question while it was on this screen
-  const first = useRef({ slide: view?.slide?.id, asked: view?.asked });
-  if (first.current.slide !== view?.slide?.id) first.current = { slide: view?.slide?.id, asked: view?.asked };
-  const changed = first.current.asked !== view?.asked;
+  const waiting = !!view?.slide && !complete(view.slide);
+  const now = { slide: view?.slide?.id, asked: view?.asked, waiting };
+  const first = useRef(now);
+  // Nobody could answer before the question was finished, so that is no change
+  if (first.current.slide !== now.slide || first.current.waiting) first.current = now;
+  const changed = !waiting && first.current.asked !== view?.asked;
   // A new slide replaces what had the focus. Whoever was in there goes on at its heading instead of the top of the page
   const panel = useRef<HTMLDivElement>(null);
   const shown = view?.slide ? `${view.slide.id} ${view.asked} ${view.step}` : '';
@@ -64,6 +67,7 @@ export default function Attend() {
   const news = view?.slide && [
     changed && view.slide.kind !== 'CONTENT' && t.changed,
     `${t.slide} ${n(view.index + 1)}: ${view.slide.title || view.slide.text || t.look}`,
+    waiting && slide.preparing,
     view.slide.kind === 'IDEAS' && view.step !== COLLECT && ideas.steps[view.step],
   ].filter(Boolean).join(' ');
 
@@ -97,10 +101,10 @@ export default function Attend() {
         <p className="unseen" role="status">{news}</p>
         {!online && <p className="notice" role="alert">{t.offline}</p>}
         {problem && <p className="notice" role="alert">{t.problems[problem.reason] ?? t.problems.other}</p>}
-        {view.turnout && <p className="turnoutline">{t.present(view.turnout.people, view.turnout.invited)}{view.slide && view.slide.kind !== 'CONTENT' && <strong>{slide.turnout(view.turnout.answered, view.turnout.invited)}</strong>}</p>}
+        {view.turnout && <p className="turnoutline">{t.present(view.turnout.people, view.turnout.invited)}{view.slide && view.slide.kind !== 'CONTENT' && !waiting && <strong>{slide.turnout(view.turnout.answered, view.turnout.invited)}</strong>}</p>}
         {/* Both stay, so that nobody loses what they have entered by looking at the other */}
         <div className="panel" ref={panel} hidden={tab !== 'slide'}>
-          {view.slide ? <Respond key={shown} slide={view.slide} step={view.step} ideas={view.ideas ?? []} asked={view.asked!} changed={changed} mine={view.mine!} closed={view.closed} online={online} refused={problem?.n ?? 0} send={send} />
+          {view.slide && waiting ? <Preparing key={shown} slide={view.slide} /> : view.slide ? <Respond key={shown} slide={view.slide} step={view.step} ideas={view.ideas ?? []} asked={view.asked!} changed={changed} mine={view.mine!} closed={view.closed} online={online} refused={problem?.n ?? 0} send={send} />
           : <div className="message"><h1 tabIndex={-1}>{t.waiting}</h1><p>{t.waitingText}</p></div>}
         </div>
         <div className="panel" hidden={tab !== 'questions'}><Ask view={view} send={send} /></div>
@@ -115,6 +119,19 @@ export default function Attend() {
 }
 
 type Mine = NonNullable<AudienceView['mine']>;
+
+/** The question is still being written. It turns into the real one as soon as the presenter brings it in. */
+function Preparing({ slide }: { slide: Slide }) {
+  const { t: { slide: t } } = useLanguage();
+  return (
+    <article className="respond">
+      {slide.image && <img src={imageUrl(slide.image)} alt="" />}
+      <h1 tabIndex={-1}>{slide.title || t.preparing}</h1>
+      {slide.text && <p className="slide-body">{slide.text}</p>}
+      {slide.title && <p className="notice calm">{t.preparing}</p>}
+    </article>
+  );
+}
 
 function Respond({ slide, step, ideas, asked, changed, mine, closed, online, refused, send }: { slide: Slide; step: number; ideas: NonNullable<AudienceView['ideas']>; asked: number; changed: boolean; mine: Mine; closed: boolean; online: boolean; refused: number; send: SendAnswer }) {
   const { t: { attend: t } } = useLanguage();

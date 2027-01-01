@@ -28,7 +28,7 @@ function Addresses({ text, onChange, left }: { text: string; onChange: (text: st
 }
 
 /** Asked before every session: is the code enough, or are only some people invited? */
-export function OpenSession({ onOpen, onClose }: { onOpen: (emails?: string[]) => Promise<void>; onClose: () => void }) {
+export function OpenSession({ unfinished, onOpen, onClose }: { unfinished: boolean; onOpen: (emails?: string[]) => Promise<void>; onClose: () => void }) {
   const { t } = useLanguage();
   const { t: { invite, decks } } = useLanguage();
   const { problem, attempt } = useAttempt();
@@ -59,6 +59,7 @@ export function OpenSession({ onOpen, onClose }: { onOpen: (emails?: string[]) =
           <label><input type="radio" name="who" checked={only} disabled={!allowed?.available} onChange={() => setOnly(true)} /><span><strong>{invite.only}</strong>{unknown ? `${t.loadFailed} ${t.retry}` : allowed && !allowed.available ? invite.unavailable : invite.onlyText}</span></label>
         </div>
         {only && <Addresses text={text} onChange={setText} left={left} />}
+        {unfinished && <p className="notice calm">{invite.unfinished}</p>}
         <Problem>{problem}</Problem>
         <div className="actions">
           <button type="button" className="btn" onClick={() => dialog.current?.close()}>{t.cancel}</button>

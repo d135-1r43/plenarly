@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { blankSlide, type AudienceView } from '../api';
+import { en } from '../i18n/en';
 import Attend from './Attend';
 
 /** The server's end of the connection. */
@@ -116,4 +117,17 @@ test('a new slide does not take the focus from the questions', () => {
   box.focus();
   line().says(view({ index: 1, asked: 8, slide: { ...slide, id: 'next', title: 'When?' } }));
   expect(document.activeElement).toBe(box);
+});
+
+test('an unfinished question waits, and is no changed one once it is finished', () => {
+  line().says(view({ slide: { ...slide, options: [] } }));
+  expect(screen.getByRole('heading', { name: 'Where?' })).toBeTruthy();
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.getByText(en.slide.preparing)).toBeTruthy();
+  line().says(view({ asked: 8 }));
+  expect(option('Lake').checked).toBe(false);
+  expect(screen.queryByText(en.slide.preparing)).toBeNull();
+  expect(screen.queryByText(en.attend.changed)).toBeNull();
+  line().says(view({ asked: 9 }));
+  expect(screen.getByText(en.attend.changed)).toBeTruthy();
 });

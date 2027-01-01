@@ -32,6 +32,11 @@ page shows this computer's LAN address. Present from `localhost`: the login only
 übernehmen*, not while somebody types. Slides nobody has seen or answered can be changed freely. The others are locked; changing or
 deleting one takes an explicit confirmation, deletes its answers, and people answer again.
 
+**Starting with unfinished slides:** a presentation needs at least one slide, but not all of them have to be complete, for example when the
+candidates of an election are only named at the meeting. Such a slide says on the big screen and the phones that it is still being
+prepared, and takes no answers. *Bearbeiten* opens the editor at the slide on the screen; fill it in and press *Live übernehmen*.
+Unfinished slides are never locked, and others may stay unfinished.
+
 **Ideas:** a slide in three steps: collect answers, vote on them, show the ranking. *Next* on the presenter's screen goes through
 them. How many votes everybody has, and whether several may go to the same answer, is set in the editor. Any open question becomes
 one, and back, with the checkbox *Danach über die Antworten abstimmen*. That works in a running session, too; the answers stay

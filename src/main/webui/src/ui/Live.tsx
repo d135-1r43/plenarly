@@ -69,7 +69,7 @@ export function LiveBar({ live, ready, flush }: { live: LiveState; ready: boolea
   return (
     <>
       <div className="livebar">
-        <p role="status"><strong>{session.invited === null ? t.runningAs(spaced(session.code)) : t.running}</strong>{!ready ? t.unfinished : pending ? t.pending : t.current}</p>
+        <p role="status"><strong>{session.invited === null ? t.runningAs(spaced(session.code)) : t.running}</strong>{pending ? t.pending : t.current}</p>
         <Link className="btn quiet" to={`/present/${session.id}`}>{t.stage}</Link>
         <button type="button" className="btn call" disabled={!pending || !ready} onClick={() => bringIn(released)}>{t.bringIn}</button>
       </div>

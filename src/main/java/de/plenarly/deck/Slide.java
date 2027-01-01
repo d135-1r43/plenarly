@@ -12,7 +12,7 @@ import jakarta.validation.constraints.Size;
 /**
  * One slide. {@code id} stays the same while the slide is edited and moved; answers refer to it. {@code options} are the
  * choices of a poll or the statements of a rating. Half-written slides are valid, because the editor saves while people
- * type; {@link #complete()} says whether the slide can be presented.
+ * type; {@link #complete()} says whether the audience can do something with it. Until then it may be on the screen, but takes no answers.
  * <p>
  * An election has {@code lists} instead of options, a single one without a name if there are no lists. Everybody has
  * {@code votes}, may give up to {@code perCandidate} of them to the same person, and with {@code mixed} spread them over

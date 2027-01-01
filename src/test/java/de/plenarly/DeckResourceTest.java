@@ -100,10 +100,12 @@ class DeckResourceTest {
     }
 
     @Test
-    void halfWrittenDecksAreSavedButCannotBePresented() {
+    void halfWrittenDecksCanBePresentedButNotEmptyOnes() {
         int id = create("alice", deck("", slide("a", "CHOICE", "Tea?", "Yes", "")));
         as("alice").get("/api/decks").then().body("ready", contains(false));
-        as("alice").body("{\"deckId\":" + id + "}").post("/api/sessions").then().statusCode(409);
+        as("alice").body("{\"deckId\":" + id + "}").post("/api/sessions").then().statusCode(201);
+        int empty = create("alice", deck(""));
+        as("alice").body("{\"deckId\":" + empty + "}").post("/api/sessions").then().statusCode(409);
     }
 
     @Test
